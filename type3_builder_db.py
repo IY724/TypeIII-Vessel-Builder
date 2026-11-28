@@ -16,7 +16,7 @@ import traceback
 
 from abaqusGui import *
 
-from type3_builder_kernel import DEFAULT_PARAMS, ProfileError, generate_profile
+from type3_builder_kernel import DEFAULT_PARAMS, GUI_PRESET_PARAMS, ProfileError, generate_profile
 from type3_preview import field_defaults, render_preview
 
 
@@ -104,6 +104,7 @@ class Type3BuilderDialog(AFXDataDialog):
     ID_LENGTH_MODE = AFXMode.ID_LAST + 205
     ID_SHOULDER_MODE = AFXMode.ID_LAST + 206
     ID_PRESET = AFXMode.ID_LAST + 207
+    COLUMN_SPACING = 12
 
     def __init__(self, form):
         AFXDataDialog.__init__(self, form, TYPE3_WINDOW_TITLE,
@@ -117,13 +118,18 @@ class Type3BuilderDialog(AFXDataDialog):
         self._last_snapshot = None
         self._profile = None
         self._preview_error_logged = False
+        self._preview_key = None
         self.error = ''
         self._initializing = True
 
-        body = FXScrollWindow(p=self, opts=LAYOUT_FILL_X | LAYOUT_FILL_Y | SCROLLERS_NORMAL)
-        columns = FXHorizontalFrame(p=body, opts=LAYOUT_FILL_X | LAYOUT_FILL_Y)
-        left = FXVerticalFrame(p=columns, opts=LAYOUT_TOP | LAYOUT_FILL_X)
-        right = FXVerticalFrame(p=columns, opts=LAYOUT_TOP | LAYOUT_FILL_X)
+        self.columns = FXHorizontalFrame(p=self, opts=LAYOUT_FILL_X | LAYOUT_FILL_Y,
+                                         pl=0, pr=0, hs=self.COLUMN_SPACING)
+        self.input_scroll = FXScrollWindow(p=self.columns,
+                                           opts=LAYOUT_FIX_WIDTH | LAYOUT_FILL_Y | SCROLLERS_NORMAL)
+        left = FXVerticalFrame(p=self.input_scroll, opts=LAYOUT_TOP | LAYOUT_FILL_X)
+        self.preview = FXLabel(p=self.columns, text='', opts=LAYOUT_FILL_X | LAYOUT_FILL_Y,
+                               pl=0, pr=0, pt=0, pb=0)
+        self.preview.setBackColor(FXRGB(255, 255, 255))
 
         self.tabBook = FXTabBook(p=left, tgt=self, sel=self.ID_SPACE, opts=LAYOUT_FILL_X)
         FXTabItem(p=self.tabBook, text='2D Axisymmetric')
@@ -134,6 +140,9 @@ class Type3BuilderDialog(AFXDataDialog):
         self._row(tab3d, 'sectorAngle')
         FXLabel(p=tab3d, text='360 = full vessel', opts=JUSTIFY_LEFT)
         self.tabBook.setCurrent(1 if form.kwDim.getValue() == '3D' else 0)
+
+        self.status = FXLabel(p=left, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
+        self.status.hide()
 
         head = self._group(left, 'Head type')
         choices = FXHorizontalFrame(p=head, opts=LAYOUT_FILL_X)
@@ -165,18 +174,11 @@ class Type3BuilderDialog(AFXDataDialog):
         self._row(neck, 'poleFillet', 'boreFillet')
         FXLabel(p=neck, text='S is measured axially at Do / 2.', opts=JUSTIFY_LEFT)
 
-        self.preview = FXLabel(p=right, text='', opts=LAYOUT_TOP)
-        self.readout = FXLabel(p=right, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
-        self.status = FXLabel(p=right, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
-
         FXMAPFUNC(self, SEL_COMMAND, self.ID_SPACE, Type3BuilderDialog.on_space)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_LENGTH_MODE, Type3BuilderDialog.on_drive)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_SHOULDER_MODE, Type3BuilderDialog.on_drive)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_PRESET, Type3BuilderDialog.on_preset)
         self._sync_controls()
-        self._initializing = False
-        self.refresh_preview()
-
         app = getAFXApp()
         width_limit = app.getAFXMainWindow().getWidth()
         height_limit = app.getAFXMainWindow().getHeight()
@@ -184,9 +186,12 @@ class Type3BuilderDialog(AFXDataDialog):
             screen = app.getRootWindow()
             width_limit = max(width_limit, screen.getWidth())
             height_limit = max(height_limit, screen.getHeight())
-        width = min(columns.getDefaultWidth() + 38, max(450, width_limit - 48))
-        height = min(columns.getDefaultHeight() + 93, max(330, height_limit - 102))
+        width = min(max(1130, 2 * left.getDefaultWidth() + 54), max(450, width_limit - 48))
+        height = min(max(630, left.getDefaultHeight() + 93), max(330, height_limit - 102))
+        self.input_scroll.setWidth((width - self.COLUMN_SPACING - 24) // 2)
         self.resize(width, height)
+        self._initializing = False
+        self.refresh_preview()
         _gui_log('V1.2 dialog %s x %s' % (width, height))
 
     @staticmethod
@@ -198,7 +203,7 @@ class Type3BuilderDialog(AFXDataDialog):
         for name in names:
             keyword = self.form.keywords[name]
             field = AFXTextField(p=row, ncols=8, labelText=FIELD_LABELS[name],
-                                 tgt=keyword, sel=0)
+                                 tgt=keyword, sel=0, opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
             field.setText(format(keyword.getValue(), '.8g'))
             self.fields[name] = field
 
@@ -295,8 +300,21 @@ class Type3BuilderDialog(AFXDataDialog):
         return arguments
 
     def processUpdates(self):
-        if not getattr(self, '_initializing', True):
-            self.refresh_preview()
+        if getattr(self, '_initializing', True):
+            return
+        self.refresh_preview()
+
+        left_width = (self.columns.getWidth() - self.COLUMN_SPACING) // 2
+        if left_width < 1:
+            return
+        if self.input_scroll.getWidth() != left_width:
+            self.input_scroll.setWidth(left_width)
+            self.columns.recalc()
+            return
+        width = min(self.preview.getWidth(), 1600)
+        height = min(self.preview.getHeight(), 1400)
+        if min(width, height) >= 32:
+            self._render_preview(width, height)
 
     def refresh_preview(self):
         snapshot = self._snapshot()
@@ -308,9 +326,7 @@ class Type3BuilderDialog(AFXDataDialog):
         except ProfileError as exc:
             self._profile = None
             self.error = str(exc)
-            self.status.setText('\n'.join(textwrap.wrap(self.error, 47)))
-            self.readout.setText('')
-            self._show_reference(snapshot[1])
+            self._set_status(self.error + ' Showing head preset for reference.')
             return None
 
         self.error = ''
@@ -319,35 +335,44 @@ class Type3BuilderDialog(AFXDataDialog):
                         p['overallLength'] if self.form.length_by_neck else d['outerNeckStraight'])
         self._set_field('neckFillet' if self.form.shoulder_by_thickness else 'shoulderThickness',
                         p['neckFillet'] if self.form.shoulder_by_thickness else d['shoulderThickness'])
-        summary = ('L  %.2f     Single end  %.2f     l2  %.2f mm\n'
-                   'Ln  %.2f     S  %.2f     Rnf  %.2f mm')
-        self.readout.setText(summary % (p['overallLength'], d['poleFace'] - d['y_eq'],
-                                        d['domeDepth'], d['outerNeckStraight'],
-                                        d['shoulderThickness'], p['neckFillet']))
-        warning = self._profile['warnings'][:1]
-        self.status.setText('\n'.join(textwrap.wrap(warning[0], 47)) if warning else '')
+        warnings = self._profile['warnings']
+        self._set_status(warnings[0] if warnings else '')
+        return self._profile
+
+    def _set_status(self, message):
+        self.status.setText('\n'.join(textwrap.wrap(message, 47)))
+        if message:
+            self.status.show()
+        else:
+            self.status.hide()
+
+    def _render_preview(self, width, height):
+        key = (self._last_snapshot, width, height)
+        if key == self._preview_key:
+            return
+        head = self._last_snapshot[1]
         try:
-            render_preview(self._profile, self._preview_path)
-            self._show_icon(self._preview_path)
+            profile = self._profile or generate_profile(dict(GUI_PRESET_PARAMS, headType=head))
+            render_preview(profile, self._preview_path, width, height)
+            self._show_icon(self._preview_path, width, height)
         except Exception:
             if not self._preview_error_logged:
                 _gui_log('Live preview fallback:\n' + traceback.format_exc())
                 self._preview_error_logged = True
-            self._show_reference(snapshot[1])
-        return self._profile
+            path = os.path.join(_THIS_DIR, 'type3_schematic_%s.png' % head)
+            self._show_icon(path, width, height)
+            self._set_status(self.error or 'Showing head preset for reference.')
+        self._preview_key = key
 
-    def _show_icon(self, path):
+    def _show_icon(self, path, width, height):
         icon = afxCreateIcon(path)
         if not icon:
             raise IOError('Cannot load preview %s' % path)
+        scale = min(1.0, width / icon.getWidth(), height / icon.getHeight())
+        if scale < 1.0:
+            icon.scale(max(1, int(icon.getWidth() * scale)), max(1, int(icon.getHeight() * scale)))
         icon.create()
         self.preview.setIcon(icon)
         self._preview_icon = icon
-        self.preview.recalc()
         self.preview.update()
-
-    def _show_reference(self, head):
-        self._show_icon(os.path.join(_THIS_DIR, 'type3_schematic_%s.png' % head))
-        text = self.status.getText()
-        self.status.setText((text + '\n' if text else '') + 'Showing head preset for reference.')
 

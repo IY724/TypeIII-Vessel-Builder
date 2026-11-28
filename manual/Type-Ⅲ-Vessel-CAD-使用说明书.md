@@ -30,31 +30,25 @@
 | 楔形扇区 | 出 10° 扇区 STEP |
 | DWG | 出 DXF 并转 DWG |
 
-流程：确认产物与参数 → 回显参数表 → 生成 → 返回产物路径与校验结果。
+选定产物与参数来源后，补齐所需尺寸。生成后查看文件路径和校验结果。
 
 ![10度扇区](img/dxf_sector10_preview.png)
 
 ## 3 参数
 
-默认值 = 文献底模（张宜凯《车载复合材料储氢气瓶优化设计与失效模式研究》图 2.5 + 图 3.9）。指令中只列与默认不同的项。
+新建设计采用 V1.2 几何预置。长度和直径填 mm，角度填度。Abaqus 左栏各项的定义和填写步骤见[输入尺寸与预览](../README.md#输入尺寸与预览)。
 
-| 参数 | 符号 | 默认 | 含义 |
-|---|---|---|---|
-| `overallLength` | L | 1520 | 总长（两端极孔端面间距） |
-| `barrelRadius` | R | 180.5 | 筒身内半径 |
-| `barrelLength` | l₁ | 1120 | 筒身段长（含两端折边段） |
-| `linerThickness` | t₁ | 6 | 筒身壁厚 |
-| `headType` | — | semiellipsoidal | hemispherical / semiellipsoidal / isotensoid |
-| `ellipRatio` | k | 1.2 | 椭球比（仅 semiellipsoidal） |
-| `alpha0Deg` | α₀ | 5 | 赤道缠绕角（仅 isotensoid） |
-| `knuckleThickness` | t_k | 10 | 封头段壁厚（恒厚） |
-| `knuckleLength` | L_k | 100 | 折边渐变段长（赤道→筒身线性 t_k→t₁） |
-| `boreRadius` | r₀ | 22 | 极孔半径（内径 Φ44） |
-| `neckWallThickness` | t₄ | 15 | 颈壁厚（外径 Φ74） |
-| `neckFillet` | R_nf | 28 | 颈-封头宽肩圆角 |
-| `poleFillet` | r_pf | 3 | 瓶口端面两角圆角（0=直角） |
-| `boreFillet` | R_bf | 5 | 孔口-封头内曲线过渡圆角（0=直角） |
-| `revolveAngle` | — | 360 | STEP 旋转角（度），10=楔形 |
+| 左栏尺寸 | 请求字段 | 初始值 |
+|---|---|---|
+| 封头 | `headType` | 半椭球 `semiellipsoidal`，也可选半球 `hemispherical` 或等张力 `isotensoid` |
+| 椭球比 k、赤道角 a0 | `ellipRatio`、`alpha0Deg` | 1.2（半椭球）、5°（等张力） |
+| 筒身外径 D、壁厚 t1、筒长 l1 | `barrelOuterDiameter`、`linerThickness`、`barrelLength` | 373、6、1120 |
+| 外直颈 Ln、总长 L | `neckStraightLength`、`overallLength` | Ln = 23，L 随封头反算。指定 L 时填写总长 |
+| 封头壁厚 tk、折边长度 Lk | `knuckleThickness`、`knuckleLength` | 12、100 |
+| 瓶口内径 Di、外径 Do | `neckInnerDiameter`、`neckOuterDiameter` | 44、74 |
+| 轴向肩厚 S、肩颈外圆角 Rnf | `shoulderThickness`、`neckFillet` | S = 32，Rnf 随封头反算。指定 Rnf 时填写圆角 |
+| 端面圆角 Rp、孔口圆角 Rb | `poleFillet`、`boreFillet` | 3、5 |
+| 3D 旋转角 | `angle` | 新建 CAD 请求默认 360°，填 10° 生成楔形。复用记录时沿用原角度 |
 
 ![极部](img/render_pole_zoom.png)
 
@@ -81,8 +75,7 @@
 ## 5 注意
 
 - DXF 内不含中文（R12 格式）；X=轴向、Y=半径。
-- 同名输出文件直接覆盖。
-- GUI 对话框截图需人工截取。
+- 同名交付会创建带序号的目录。
 
 ---
 
