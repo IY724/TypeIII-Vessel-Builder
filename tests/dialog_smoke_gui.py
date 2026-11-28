@@ -28,6 +28,38 @@ def settle(dialog):
                                      dialog._preview_icon.getHeight()) == (width, height)
     return width, height
 
+
+def check_field_help(dialog):
+    from abaqusGui import MKUINT, SEL_COMMAND
+    import type3_builder_db as gui
+    from type3_builder_kernel import DEFAULT_PARAMS, GUI_PRESET_PARAMS
+
+    shown = {}
+    original = gui.showAFXInformationDialog
+    before = dialog.build_arguments()
+    try:
+        for name, field in dialog.fields.items():
+            received = []
+            gui.showAFXInformationDialog = lambda owner, text: received.append((owner, text))
+            button = field.getNext()
+            selector = button.getSelector()
+            assert dialog._help_fields.get(selector) == name, (name, selector, button.getClassName())
+            assert dialog.handle(button, MKUINT(selector, SEL_COMMAND), None) == 1
+            assert len(received) == 1 and received[0][0] is dialog
+            text = received[0][1]
+            assert text.startswith(gui.FIELD_LABELS[name] + '\n\n')
+            assert 'V1.2 预置值' in text
+            shown[name] = text
+    finally:
+        gui.showAFXInformationDialog = original
+    assert dialog.build_arguments() == before
+    assert len(shown) == 16
+    assert 'Drive overall length with Ln' in shown['overallLength']
+    assert shown['neckStraightLength'].endswith('%.6g mm' % GUI_PRESET_PARAMS['neckStraightLength'])
+    assert shown['sectorAngle'].endswith('%.6g°' % DEFAULT_PARAMS['sectorAngle'])
+    assert 'Do/2' in shown['shoulderThickness']
+
+
 try:
     from abaqusGui import getAFXApp
     from type3_builder_db import HEAD_LABELS, Type3BuilderForm
@@ -56,6 +88,8 @@ try:
         lines.append('Preview OK: %s' % head)
 
     dialog.tabBook.setCurrent(1)
+    check_field_help(dialog)
+    lines.append('All 16 native help commands open field-specific information')
     dialog.length_mode.setCheck(True)
     dialog.shoulder_mode.setCheck(True)
     dialog.on_drive(None, None, None)

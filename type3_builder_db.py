@@ -45,6 +45,27 @@ FIELD_LABELS = {
     'boreFillet': 'Rb  Bore fillet',
     'sectorAngle': 'Sector angle (deg)',
 }
+FIELD_HELP = {
+    'barrelOuterDiameter': '直筒段的外径。按设计外径填写。\n筒身内径 D − 2 × t1 须大于瓶口外径 Do。',
+    'linerThickness': '直筒段的壁厚。填正值，且不大于主封头壁厚 tk。',
+    'barrelLength': '两侧封头赤道之间的轴向距离，包含两端折边。\n每端须留出至少 Lk 再加 5 mm。',
+    'overallLength': '两端瓶口端面之间的距离。\n指定总长时，取消勾选 Drive overall length with Ln。',
+    'neckStraightLength': '外直颈的轴向净长，量取外肩圆角与端面圆角之间的直线段。\n'
+                          '勾选 Drive overall length with Ln 后填写。',
+    'ellipRatio': '径向半轴与轴向半轴之比，仅半椭球封头可填。\n同一筒径下，k 越大，封头越浅。',
+    'alpha0Deg': '等张力封头的赤道缠绕角，仅等张力封头可填。\n若轨迹到不了极孔，减小角度或在接口允许时增大 Di。',
+    'knuckleThickness': '主封头的法向壁厚。填写值至少等于筒身壁厚 t1。',
+    'knuckleLength': '单端从封头赤道向筒身过渡的长度。壁厚从 tk 渐变到 t1。\n填写范围为 5 至 l1/2 − 5 mm。',
+    'neckInnerDiameter': '瓶口直段的孔径，按接口孔径填写。\nDi 须为正且小于 Do。',
+    'neckOuterDiameter': '瓶口外侧直段的外径。\nDo 须大于 Di，且小于直筒内径 D − 2 × t1。',
+    'neckFillet': '外直颈与封头外轮廓之间的圆角半径，填正值。\n'
+                  '指定外圆角时，取消勾选 Drive outer radius with shoulder S。',
+    'shoulderThickness': '在半径 Do/2 处，从内表面量到外肩圆角与直颈切点的轴向厚度。\n'
+                         '勾选 Drive outer radius with shoulder S 后填写。',
+    'poleFillet': '瓶口端面两缘共用的圆角半径。\n填 0 保留折角，正值须小于 (Do − Di)/4。',
+    'boreFillet': '孔壁与封头内表面相接处的圆角半径。\n填 0 保留折角，提示无法相切时减小半径。',
+    'sectorAngle': '3D 实体的旋转角。填写大于 0 且不超过 360 的角度。\n填 360 建完整气瓶，较小角度生成扇区。',
+}
 
 
 def _gui_log(message):
@@ -104,6 +125,7 @@ class Type3BuilderDialog(AFXDataDialog):
     ID_LENGTH_MODE = AFXMode.ID_LAST + 205
     ID_SHOULDER_MODE = AFXMode.ID_LAST + 206
     ID_PRESET = AFXMode.ID_LAST + 207
+    ID_FIELD_HELP = AFXMode.ID_LAST + 220
     COLUMN_SPACING = 12
 
     def __init__(self, form):
@@ -112,6 +134,7 @@ class Type3BuilderDialog(AFXDataDialog):
                                DIALOG_ACTIONS_SEPARATOR | DECOR_RESIZE)
         self.form = form
         self.fields = {}
+        self._help_fields = {}
         self.head_buttons = {}
         self._preview_icon = None
         self._preview_path = os.path.join(tempfile.gettempdir(), 'type3_preview_%d.png' % os.getpid())
@@ -133,12 +156,10 @@ class Type3BuilderDialog(AFXDataDialog):
 
         self.tabBook = FXTabBook(p=left, tgt=self, sel=self.ID_SPACE, opts=LAYOUT_FILL_X)
         FXTabItem(p=self.tabBook, text='2D Axisymmetric')
-        tab2d = FXHorizontalFrame(p=self.tabBook, opts=LAYOUT_FILL_X)
-        FXLabel(p=tab2d, text='Axisymmetric section', opts=JUSTIFY_LEFT)
+        FXHorizontalFrame(p=self.tabBook, opts=LAYOUT_FILL_X)
         FXTabItem(p=self.tabBook, text='3D Solid')
         tab3d = FXHorizontalFrame(p=self.tabBook, opts=LAYOUT_FILL_X)
         self._row(tab3d, 'sectorAngle')
-        FXLabel(p=tab3d, text='360 = full vessel', opts=JUSTIFY_LEFT)
         self.tabBook.setCurrent(1 if form.kwDim.getValue() == '3D' else 0)
 
         self.status = FXLabel(p=left, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
@@ -172,7 +193,6 @@ class Type3BuilderDialog(AFXDataDialog):
         self.shoulder_mode.setCheck(form.shoulder_by_thickness)
         self._row(neck, 'neckFillet', 'shoulderThickness')
         self._row(neck, 'poleFillet', 'boreFillet')
-        FXLabel(p=neck, text='S is measured axially at Do / 2.', opts=JUSTIFY_LEFT)
 
         FXMAPFUNC(self, SEL_COMMAND, self.ID_SPACE, Type3BuilderDialog.on_space)
         FXMAPFUNC(self, SEL_COMMAND, self.ID_LENGTH_MODE, Type3BuilderDialog.on_drive)
@@ -201,11 +221,26 @@ class Type3BuilderDialog(AFXDataDialog):
     def _row(self, parent, *names):
         row = FXHorizontalFrame(p=parent, opts=LAYOUT_FILL_X)
         for name in names:
+            cell = FXHorizontalFrame(p=row, opts=LAYOUT_FILL_X, pl=0, pr=0, pt=0, pb=0, hs=4)
             keyword = self.form.keywords[name]
-            field = AFXTextField(p=row, ncols=8, labelText=FIELD_LABELS[name],
+            field = AFXTextField(p=cell, ncols=8, labelText=FIELD_LABELS[name],
                                  tgt=keyword, sel=0, opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
             field.setText(format(keyword.getValue(), '.8g'))
             self.fields[name] = field
+            selector = self.ID_FIELD_HELP + len(self._help_fields)
+            self._help_fields[selector] = name
+            FXButton(p=cell, text='?', tgt=self, sel=selector, w=22, pl=0, pr=0,
+                     opts=BUTTON_NORMAL | LAYOUT_CENTER_Y | LAYOUT_FIX_WIDTH)
+            FXMAPFUNC(self, SEL_COMMAND, selector, Type3BuilderDialog.on_field_help)
+
+    def on_field_help(self, sender, selector, ptr):
+        name = self._help_fields[SELID(selector)]
+        value = field_defaults(self.form.kwHead.getValue())[name]
+        unit = {'ellipRatio': '', 'alpha0Deg': '°', 'sectorAngle': '°'}.get(name, ' mm')
+        message = '%s\n\n%s\n\nV1.2 预置值  %.6g%s' % (
+            FIELD_LABELS[name], FIELD_HELP[name], value, unit)
+        showAFXInformationDialog(self, message)
+        return 1
 
     def _set_field(self, name, value):
         self.form.keywords[name].setValue(value)
