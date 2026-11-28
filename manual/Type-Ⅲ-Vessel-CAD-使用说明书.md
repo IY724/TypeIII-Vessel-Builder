@@ -40,8 +40,8 @@
 
 | 左栏尺寸 | 请求字段 | 初始值 |
 |---|---|---|
-| 封头 | `headType` | 半椭球 `semiellipsoidal`，也可选半球 `hemispherical` 或等张力 `isotensoid` |
-| 椭球比 k、赤道角 a0 | `ellipRatio`、`alpha0Deg` | 1.2（半椭球）、5°（等张力） |
+| 封头 | `headType` | 椭球 `semiellipsoidal` 或等张力 `isotensoid` |
+| 椭球比 k、赤道角 a0 | `ellipRatio`、`alpha0Deg` | 椭球默认 1.2，填 1 得半球。等张力默认 5° |
 | 筒身外径 D、壁厚 t1、筒长 l1 | `barrelOuterDiameter`、`linerThickness`、`barrelLength` | 373、6、1120 |
 | 外直颈 Ln、总长 L | `neckStraightLength`、`overallLength` | Ln = 23，L 随封头反算。指定 L 时填写总长 |
 | 封头壁厚 tk、折边长度 Lk | `knuckleThickness`、`knuckleLength` | 12、100 |

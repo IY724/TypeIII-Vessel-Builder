@@ -49,7 +49,7 @@ try:
         author='IY, China University of Petroleum (East China)',
         description='Parameterized Type-III vessel geometry: 2D axisymmetric '
                     '(default) or 3D solid with custom sector angle; integral '
-                    'metal body (liner + boss unified), three head types, '
+                    'metal body (liner + boss unified), ellipsoidal and isotensoid heads, '
                     'knuckle gradient thickness, length and shoulder control, live dimensioned preview.',
         helpUrl='N/A')
     _log('registered OK (V1.2)')

@@ -58,12 +58,21 @@ def check_field_help(dialog):
     assert shown['neckStraightLength'].endswith('%.6g mm' % GUI_PRESET_PARAMS['neckStraightLength'])
     assert shown['sectorAngle'].endswith('%.6g°' % DEFAULT_PARAMS['sectorAngle'])
     assert 'Do/2' in shown['shoulderThickness']
+    assert '填 1 得到半球封头' in shown['ellipRatio']
+
+
+def select_head(dialog, head):
+    from abaqusGui import MKUINT, SEL_COMMAND
+
+    button = dialog.head_buttons[head]
+    assert dialog.handle(button, MKUINT(button.getSelector(), SEL_COMMAND), None) == 1
+    settle(dialog)
 
 
 try:
     from abaqusGui import getAFXApp
     from type3_builder_db import HEAD_LABELS, Type3BuilderForm
-    from type3_builder_kernel import GUI_PRESET_PARAMS
+    from type3_builder_kernel import DEFAULT_PARAMS, GUI_PRESET_PARAMS, generate_profile
 
     app = getAFXApp()
     toolset = app.getAFXMainWindow().getPluginToolset()
@@ -74,9 +83,17 @@ try:
     settle(dialog)
     assert form.length_by_neck and form.shoulder_by_thickness
     assert not hasattr(dialog, 'readout')
-    for head in HEAD_LABELS:
-        dialog._applyHead(head)
-        settle(dialog)
+    assert tuple(dialog.head_buttons) == ('semiellipsoidal', 'isotensoid')
+    assert dialog.head_fields.getCurrent() == 0
+    assert dialog.build_arguments()['ellipRatio'] == DEFAULT_PARAMS['ellipRatio']
+    for index, head in enumerate(HEAD_LABELS):
+        select_head(dialog, head)
+        assert dialog.head_fields.getCurrent() == index
+        assert dialog.head_fields.getFirst().shown() == (index == 0)
+        assert dialog.head_fields.getLast().shown() == (index == 1)
+        arguments = dialog.build_arguments()
+        assert ('ellipRatio' in arguments) == (head == 'semiellipsoidal')
+        assert ('alpha0Deg' in arguments) == (head == 'isotensoid')
         profile = dialog.refresh_preview()
         assert profile, dialog.error
         assert not dialog._preview_error_logged, 'live preview failed'
@@ -86,6 +103,16 @@ try:
                             GUI_PRESET_PARAMS['shoulderThickness'], abs_tol=1e-8)
         assert "'headType': %r" % head in form.getCommandString()
         lines.append('Preview OK: %s' % head)
+
+    select_head(dialog, 'semiellipsoidal')
+    dialog._set_field('ellipRatio', 1.0)
+    settle(dialog)
+    reference = generate_profile(dict(GUI_PRESET_PARAMS, headType='hemispherical'))
+    assert dialog._profile['segments'] == reference['segments']
+    select_head(dialog, 'isotensoid')
+    select_head(dialog, 'semiellipsoidal')
+    assert dialog.build_arguments()['ellipRatio'] == 1.0
+    lines.append('k=1 matches the legacy hemisphere. Switching heads preserves k.')
 
     dialog.tabBook.setCurrent(1)
     check_field_help(dialog)
@@ -113,6 +140,7 @@ try:
     restored = dialog.build_arguments()
     assert restored['neckStraightLength'] == GUI_PRESET_PARAMS['neckStraightLength']
     assert restored['shoulderThickness'] == GUI_PRESET_PARAMS['shoulderThickness']
+    assert restored['ellipRatio'] == DEFAULT_PARAMS['ellipRatio']
     assert restored['sectorAngle'] == 35.0
     lines.append('Restore uses the common proportions and preserves the sector angle')
 

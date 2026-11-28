@@ -32,8 +32,8 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
 |---|---:|---|
 | 2D Axisymmetric / 3D Solid | 2D | 轴对称分析选 2D，实体或扇区建模选 3D。 |
 | Sector angle | 10° | 仅 3D 页填写，范围 `0 < θ ≤ 360°`。填 360° 建完整气瓶。 |
-| Head type | Semi-ellipsoidal | 选半球 **Hemispherical**、半椭球 **Semi-ellipsoidal** 或等张力 **Isotensoid**。 |
-| `k` Ellipsoid ratio | 1.2 | 半椭球的径向半轴与轴向半轴之比，仅半椭球可填。筒径相同时，`k` 越大，封头越浅。 |
+| Head type | Ellipsoidal | 椭球 **Ellipsoidal** 显示 `k`，等张力 **Isotensoid** 显示 `a0`。 |
+| `k` Ellipsoid ratio | 1.2 | 椭球的径向半轴与轴向半轴之比。填 `1` 得到半球。筒径相同时，`k` 越大，封头越浅。 |
 | `a0` Angle | 5° | 等张力封头的赤道缠绕角，仅等张力可填。角度受极孔直径约束，提示轨迹到不了极孔时，减小角度或在接口允许时增大 `Di`。 |
 | `D` Barrel OD | 373 | 筒身外径，填直筒段外圆直径。筒身内半径为 `D/2 − t1`。 |
 | `t1` Wall | 6 | 直筒段壁厚。输入正值，且筒身内径要大于瓶口外径 `Do`。 |
@@ -55,11 +55,11 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
 
 | 封头 | 预置总长 L (mm) | 肩颈外圆角 Rnf (mm) |
 |---|---:|---:|
-| 半球 | 1589.33 | 25.26 |
-| 半椭球 | 1530.44 | 24.42 |
+| 椭球，k = 1（半球） | 1589.33 | 25.26 |
+| 椭球，k = 1.2 | 1530.44 | 24.42 |
 | 等张力 | 1452.28 | 21.43 |
 
-**Restore geometry preset** 恢复当前封头的预置尺寸及 `Ln`、`S` 驱动方式，扇区角沿用 3D 页的设置。
+**Restore geometry preset** 恢复当前封头类型的预置尺寸及 `Ln`、`S` 驱动方式。椭球的 `k` 恢复为 1.2，扇区角沿用 3D 页的设置。
 
 脚本接口接受 `barrelOuterDiameter`、`neckInnerDiameter`、`neckOuterDiameter`、
 `neckStraightLength` 和 `shoulderThickness`。传入时用于换算对应尺寸。原有
@@ -80,13 +80,14 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
   （端面两角带 `r_pf` 圆角，与孔壁/颈壁相切；`r_pf=0` 时为直角）；
 - 具体的封头构件（阀门座、接口细节等）后续再设计，当前先提供整体瓶身。
 
-### 封头类型（与四型瓶一致的三种）
+### 封头曲线
 
 | 选项 | 内曲线 | 参数 |
 |---|---|---|
-| Hemispherical | 半球 `r(z)=√(R²−z²)` | k=1 固定 |
-| Semi-ellipsoidal | 半椭球 `r(z)=R·√(1−(z/b)²)`, b=R/k | 椭球比 k（默认 1.2，与内核预置一致；可显式输入 2，文献分析 1.2~2） |
+| Ellipsoidal | 椭球 `r(z)=R·√(1−(z/b)²)`，`b=R/k` | 椭球比 `k` 默认 1.2，`k=1` 为半球 |
 | Isotensoid | 等张力测地线 ODE 数值积分 | 赤道缠绕角 α0（需极孔 r0 大于轨迹回折半径，闭式判据 `r_min=(R/2)(√(1+4r_cl²/(R²−r_cl²))−1)≈R·sinα0`） |
+
+脚本或 Agent 新建椭球时用 `headType="semiellipsoidal"`，设置 `ellipRatio=1` 即为半球。已有的 `headType="hemispherical"` 请求和参数记录也可直接使用。
 
 ### 折边（非均匀渐变厚度过渡，结合封头形状）
 

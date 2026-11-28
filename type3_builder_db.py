@@ -24,8 +24,7 @@ _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 TYPE3_AUTHOR_CREDIT = '(created by IY, China University of Petroleum (East China))'
 TYPE3_WINDOW_TITLE = 'Type-III Vessel Builder V1.2 ' + TYPE3_AUTHOR_CREDIT
 MODEL_NAME = {'2D': 'TypeIII_Vessel_Axi', '3D': 'TypeIII_Vessel'}
-HEAD_LABELS = {'hemispherical': 'Hemispherical',
-               'semiellipsoidal': 'Semi-ellipsoidal',
+HEAD_LABELS = {'semiellipsoidal': 'Ellipsoidal',
                'isotensoid': 'Isotensoid'}
 FIELD_LABELS = {
     'barrelOuterDiameter': 'D  Barrel OD',
@@ -52,7 +51,7 @@ FIELD_HELP = {
     'overallLength': '两端瓶口端面之间的距离。\n指定总长时，取消勾选 Drive overall length with Ln。',
     'neckStraightLength': '外直颈的轴向净长，量取外肩圆角与端面圆角之间的直线段。\n'
                           '勾选 Drive overall length with Ln 后填写。',
-    'ellipRatio': '径向半轴与轴向半轴之比，仅半椭球封头可填。\n同一筒径下，k 越大，封头越浅。',
+    'ellipRatio': '径向半轴与轴向半轴之比。填 1 得到半球封头。\n同一筒径下，k 越大，封头越浅。',
     'alpha0Deg': '等张力封头的赤道缠绕角，仅等张力封头可填。\n若轨迹到不了极孔，减小角度或在接口允许时增大 Di。',
     'knuckleThickness': '主封头的法向壁厚。填写值至少等于筒身壁厚 t1。',
     'knuckleLength': '单端从封头赤道向筒身过渡的长度。壁厚从 tk 渐变到 t1。\n填写范围为 5 至 l1/2 − 5 mm。',
@@ -171,7 +170,9 @@ class Type3BuilderDialog(AFXDataDialog):
             item_id = self.ID_HEAD + offset
             self.head_buttons[name] = FXRadioButton(p=choices, text=title, tgt=self, sel=item_id)
             FXMAPFUNC(self, SEL_COMMAND, item_id, getattr(Type3BuilderDialog, 'on_' + name))
-        self._row(head, 'ellipRatio', 'alpha0Deg')
+        self.head_fields = FXSwitcher(p=head, opts=LAYOUT_FILL_X, pl=0, pr=0, pt=0, pb=0)
+        self._row(self.head_fields, 'ellipRatio')
+        self._row(self.head_fields, 'alpha0Deg')
         FXButton(p=head, text='Restore geometry preset', tgt=self, sel=self.ID_PRESET,
                  opts=BUTTON_NORMAL | LAYOUT_LEFT)
 
@@ -250,6 +251,7 @@ class Type3BuilderDialog(AFXDataDialog):
         head = self.form.kwHead.getValue()
         for name, button in self.head_buttons.items():
             button.setCheck(name == head)
+        self.head_fields.setCurrent(1 if head == 'isotensoid' else 0)
         controls = {
             'ellipRatio': head == 'semiellipsoidal',
             'alpha0Deg': head == 'isotensoid',
@@ -283,9 +285,6 @@ class Type3BuilderDialog(AFXDataDialog):
             if name != 'sectorAngle':
                 self._set_field(name, value)
         return self.on_drive(sender, selector, ptr)
-
-    def on_hemispherical(self, sender, selector, ptr):
-        return self._applyHead('hemispherical')
 
     def on_semiellipsoidal(self, sender, selector, ptr):
         return self._applyHead('semiellipsoidal')
