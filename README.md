@@ -87,8 +87,6 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
 | Ellipsoidal | 椭球 `r(z)=R·√(1−(z/b)²)`，`b=R/k` | 椭球比 `k` 默认 1.2，`k=1` 为半球 |
 | Isotensoid | 等张力测地线 ODE 数值积分 | 赤道缠绕角 α0（需极孔 r0 大于轨迹回折半径，闭式判据 `r_min=(R/2)(√(1+4r_cl²/(R²−r_cl²))−1)≈R·sinα0`） |
 
-脚本或 Agent 新建椭球时用 `headType="semiellipsoidal"`，设置 `ellipRatio=1` 即为半球。已有的 `headType="hemispherical"` 请求和参数记录也可直接使用。
-
 ### 折边（非均匀渐变厚度过渡，结合封头形状）
 
 - `t_k` 为主封头恒定法向厚度，对应文献的最大边界段厚度。文献参考值取 10 mm，
@@ -172,13 +170,16 @@ R_bf=5 孔口过渡）加入后 REFERENCE_VOLUME 更新为 12334994.0 mm³（两
 `type3-vessel-cad` Skill 收集产物、封头与尺寸信息，再将一份 JSON 请求交给
 `type3_delivery.py`。入口可生成 CAE、STEP 和全剖面 DXF。选择 DWG 时用配套脚本转换 DXF。
 
+新建封头与 Abaqus 界面共用两种设置。椭球使用 `headType="semiellipsoidal"` 和 `ellipRatio`（k 默认 1.2），
+等张力使用 `headType="isotensoid"` 和 `alpha0Deg`（默认 5°）。在 Agent 中说「半球」即按下例生成。
+
 ```json
 {
   "outputs": ["cae", "step", "dxf"],
   "modelDim": "3D",
   "angle": 10,
   "outputRoot": "F:/abaqus_temp/交付",
-  "params": {"modelName": "TypeIII_10deg", "headType": "isotensoid"}
+  "params": {"modelName": "Hemisphere_10deg", "headType": "semiellipsoidal", "ellipRatio": 1}
 }
 ```
 
@@ -191,8 +192,8 @@ abaqus cae noGUI=type3_delivery.py -- --request request.json
 python -I type3_delivery.py --request request.json
 ```
 
-新建请求默认使用 V1.2 界面预置、3D 和 360°。需要复用时加 `paramsFile`。入口读取
-原记录的参数和角度，可用 `params` 指定这次的改动，用 `angle` 显式覆盖角度。
+新建请求默认使用 V1.2 界面几何预置、3D 和 360°。需要复用时加 `paramsFile`。入口读取
+原记录的参数和角度，支持旧 `hemispherical` 请求和参数记录。用 `params` 指定这次的改动，用 `angle` 显式覆盖角度。
 相对路径以请求文件所在目录为准。每次交付创建一个模型名子目录，重名时加序号。
 `delivery_result.json` 汇总文件路径和验收结果，`*_params.json` 可供下次复用。
 

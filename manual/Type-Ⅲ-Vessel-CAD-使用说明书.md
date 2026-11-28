@@ -24,6 +24,7 @@
 | 需求 | 指令 |
 |---|---|
 | 默认参数全套 | 默认参数出 cae+dxf+stp |
+| 半球封头 | 半球，出 CAE、STEP 和 DXF |
 | 复现已建模型 | 用 xxx_params.json 出 CAD |
 | 修改尺寸 | k=1.5、L=1600，出 STEP 和 DXF |
 | 仅二维图 | 出 DXF |
