@@ -1,0 +1,13 @@
+# Abaqus run debris
+abaqus.rpy*
+abaqus*.rec
+*.log
+*.lock
+abq.app_cache
+temp-*.sat
+SMoke_*
+__pycache__/
+*.pyc
+
+# session-local tooling state
+.zcode/

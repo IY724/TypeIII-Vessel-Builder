@@ -1,0 +1,418 @@
+{
+  "perturbations": [
+    {
+      "head": "hemispherical",
+      "key": "overallLength",
+      "factor": 0.95,
+      "before": "geometry_rejected",
+      "after": "geometry_rejected"
+    },
+    {
+      "head": "hemispherical",
+      "key": "overallLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "barrelRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "barrelRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "barrelLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "barrelLength",
+      "factor": 1.05,
+      "before": "geometry_rejected",
+      "after": "geometry_rejected"
+    },
+    {
+      "head": "hemispherical",
+      "key": "linerThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "linerThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "knuckleThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "knuckleThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "knuckleLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "knuckleLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "boreRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "boreRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "neckWallThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "neckWallThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "neckFillet",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "hemispherical",
+      "key": "neckFillet",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "overallLength",
+      "factor": 0.95,
+      "before": "geometry_rejected",
+      "after": "geometry_rejected"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "overallLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "barrelRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "barrelRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "barrelLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "barrelLength",
+      "factor": 1.05,
+      "before": "geometry_rejected",
+      "after": "geometry_rejected"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "linerThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "linerThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "ellipRatio",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "ellipRatio",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "knuckleThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "knuckleThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "knuckleLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "knuckleLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "boreRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "boreRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "neckWallThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "neckWallThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "neckFillet",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "semiellipsoidal",
+      "key": "neckFillet",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "overallLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "overallLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "barrelRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "barrelRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "barrelLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "barrelLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "linerThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "linerThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "alpha0Deg",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "alpha0Deg",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "knuckleThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "knuckleThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "knuckleLength",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "knuckleLength",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "boreRadius",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "boreRadius",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "neckWallThickness",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "neckWallThickness",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "neckFillet",
+      "factor": 0.95,
+      "before": "accepted",
+      "after": "accepted"
+    },
+    {
+      "head": "isotensoid",
+      "key": "neckFillet",
+      "factor": 1.05,
+      "before": "accepted",
+      "after": "accepted"
+    }
+  ],
+  "invalid_failures": [],
+  "reference_max_warnings": [
+    "semiellipsoidal 封头占据端部区过多，颈直段仅 15.9 mm（偏短，建议增大总长 L 或减小 t_k/R_nf）"
+  ],
+  "reference_over_max_warnings": [
+    "semiellipsoidal 封头占据端部区过多，颈直段仅 14.9 mm（偏短，建议增大总长 L 或减小 t_k/R_nf）",
+    "厚度比 t_k/t1=2.50 高于与文献参考模型的比较上限 2.33（该模型 t_k 优化范围 6~14 mm @ t1=6，此为比较量而非通用限值）；封头过渡区较参考模型明显增厚，注意应力分布"
+  ]
+}

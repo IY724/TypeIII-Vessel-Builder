@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "abaqus_geometry_cases": 13,
+  "gui_apply_cases": 6,
+  "perturbation_cases": 58,
+  "changed_acceptance": 0,
+  "invalid_numeric_cases": 36,
+  "invalid_failures": [],
+  "reference_ratio_boundary": "PASS",
+  "installed_sha256": {
+    "type3_builder_kernel.py": "767ece2fbf9d482b221f527ab1c220c88bf885d837e0764c51d559f7ddbe7dc9",
+    "type3_builder_db.py": "5ccca7e0931ff85490456e0debf36c502ca85652d6d371d6c057883cf9df5a10",
+    "type3_plugin.py": "ababb3812f7cb5aeb3a23d236bfd1dd9d539699b1f5bd36463174a03724a22ee",
+    "type3_schematic_hemispherical.png": "cb820c7835d0eb0211d219330f094df7aae3f09fef41ad49721fbd35612accef",
+    "type3_schematic_semiellipsoidal.png": "e4e4d9ca4086f3c81059b7464f4a4313db53b43eb1a5b50600801b7cbe0f039d",
+    "type3_schematic_isotensoid.png": "fbc1bbdbc0a67072fc4ea115fb2458ea34474bd427734adbe70e6ecd418049e0"
+  }
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "case": "kernel_ellipsoid_k12_3D",
+    "sector_deg": 10.0,
+    "v3d_mm3": 342712.19168864377,
+    "expected_mm3": 342711.82379897457,
+    "ratio": 1.000001073466521
+  },
+  {
+    "case": "gui_ellipsoid_k20_3D",
+    "sector_deg": 10.0,
+    "v3d_mm3": 328810.11643193406,
+    "expected_mm3": 328809.8118458231,
+    "ratio": 1.0000009263291423
+  },
+  {
+    "case": "gui_hemisphere_3D",
+    "sector_deg": 10.0,
+    "v3d_mm3": 354645.55365348863,
+    "expected_mm3": 354589.5808696706,
+    "ratio": 1.0001578523082397
+  },
+  {
+    "case": "gui_isotensoid_3D",
+    "sector_deg": 10.0,
+    "v3d_mm3": 337332.3255637904,
+    "expected_mm3": 337334.4629849171,
+    "ratio": 0.999993663792582
+  }
+]

@@ -1,0 +1,353 @@
+# -*- coding: utf-8 -*-
+# ============================================================================
+#  Type-III Vessel Builder
+#  created by IY,China University of Petroleum (East China)
+#  禁止商用 / Non-commercial use only
+#  禁止商用：本软件仅供学习与研究使用，未经作者书面许可不得用于任何商业用途。
+#  Non-commercial use only. Unauthorized commercial use is prohibited.
+# ============================================================================
+
+"""Abaqus/CAE dialog for Type-III liner geometry and its dimensioned preview."""
+
+import os
+import tempfile
+import textwrap
+import traceback
+
+from abaqusGui import *
+
+from type3_builder_kernel import DEFAULT_PARAMS, ProfileError, generate_profile
+from type3_preview import field_defaults, render_preview
+
+
+_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+TYPE3_AUTHOR_CREDIT = '(created by IY, China University of Petroleum (East China))'
+TYPE3_WINDOW_TITLE = 'Type-III Vessel Builder V1.2 ' + TYPE3_AUTHOR_CREDIT
+MODEL_NAME = {'2D': 'TypeIII_Vessel_Axi', '3D': 'TypeIII_Vessel'}
+HEAD_LABELS = {'hemispherical': 'Hemispherical',
+               'semiellipsoidal': 'Semi-ellipsoidal',
+               'isotensoid': 'Isotensoid'}
+FIELD_LABELS = {
+    'barrelOuterDiameter': 'D  Barrel OD',
+    'linerThickness': 't1  Wall',
+    'barrelLength': 'l1  Barrel length',
+    'overallLength': 'L  Overall',
+    'neckStraightLength': 'Ln  Straight neck',
+    'ellipRatio': 'k  Ellipsoid ratio',
+    'alpha0Deg': 'a0  Angle (deg)',
+    'knuckleThickness': 'tk  Dome wall',
+    'knuckleLength': 'Lk  Knuckle length',
+    'neckInnerDiameter': 'Di  Neck ID',
+    'neckOuterDiameter': 'Do  Neck OD',
+    'neckFillet': 'Rnf  Outer radius',
+    'shoulderThickness': 'S  Axial shoulder',
+    'poleFillet': 'Rp  End fillet',
+    'boreFillet': 'Rb  Bore fillet',
+    'sectorAngle': 'Sector angle (deg)',
+}
+
+
+def _gui_log(message):
+    try:
+        with open(os.path.join(_THIS_DIR, 'type3_gui_load.log'), 'a', encoding='utf-8') as stream:
+            stream.write(message + '\n')
+    except OSError:
+        pass
+
+
+class Type3BuilderForm(AFXForm):
+
+    def __init__(self, owner):
+        AFXForm.__init__(self, owner)
+        self._dialog = None
+        self.length_by_neck = True
+        self.shoulder_by_thickness = True
+        self.cmd = AFXGuiCommand(mode=self, method='build_vessel',
+                                 objectName='type3_builder_kernel', registerQuery=False)
+        self.kwModel = AFXStringKeyword(self.cmd, 'modelName', True, MODEL_NAME['2D'])
+        self.kwDim = AFXStringKeyword(self.cmd, 'modelDim', True, '2D')
+        self.kwHead = AFXStringKeyword(self.cmd, 'headType', True, DEFAULT_PARAMS['headType'])
+        self.keywords = {name: AFXFloatKeyword(self.cmd, name, True, value)
+                         for name, value in field_defaults().items()}
+
+    def getFirstDialog(self):
+        # Each activation has fresh native widgets. Keywords live on the form.
+        self._dialog = Type3BuilderDialog(self)
+        self._dialog.move(20, 30)
+        return self._dialog
+
+    def okToCancel(self):
+        return False
+
+    def deactivate(self):
+        self._dialog = None
+        AFXForm.deactivate(self)
+
+    def doCustomChecks(self):
+        if self._dialog.refresh_preview():
+            return True
+        showAFXErrorDialog(self._dialog, self._dialog.error)
+        return False
+
+    def getCommandString(self):
+        # Use the exact same active fields as the preview. Disabled values
+        # are derived readouts and must not become a second geometry constraint.
+        arguments = self._dialog.build_arguments()
+        return ('import type3_builder_kernel\n'
+                'type3_builder_kernel.build_vessel(**%r)' % arguments)
+
+
+class Type3BuilderDialog(AFXDataDialog):
+
+    ID_SPACE = AFXMode.ID_LAST + 201
+    ID_HEAD = AFXMode.ID_LAST + 202
+    ID_LENGTH_MODE = AFXMode.ID_LAST + 205
+    ID_SHOULDER_MODE = AFXMode.ID_LAST + 206
+    ID_PRESET = AFXMode.ID_LAST + 207
+
+    def __init__(self, form):
+        AFXDataDialog.__init__(self, form, TYPE3_WINDOW_TITLE,
+                               self.OK | self.APPLY | self.CANCEL,
+                               DIALOG_ACTIONS_SEPARATOR | DECOR_RESIZE)
+        self.form = form
+        self.fields = {}
+        self.head_buttons = {}
+        self._preview_icon = None
+        self._preview_path = os.path.join(tempfile.gettempdir(), 'type3_preview_%d.png' % os.getpid())
+        self._last_snapshot = None
+        self._profile = None
+        self._preview_error_logged = False
+        self.error = ''
+        self._initializing = True
+
+        body = FXScrollWindow(p=self, opts=LAYOUT_FILL_X | LAYOUT_FILL_Y | SCROLLERS_NORMAL)
+        columns = FXHorizontalFrame(p=body, opts=LAYOUT_FILL_X | LAYOUT_FILL_Y)
+        left = FXVerticalFrame(p=columns, opts=LAYOUT_TOP | LAYOUT_FILL_X)
+        right = FXVerticalFrame(p=columns, opts=LAYOUT_TOP | LAYOUT_FILL_X)
+
+        self.tabBook = FXTabBook(p=left, tgt=self, sel=self.ID_SPACE, opts=LAYOUT_FILL_X)
+        FXTabItem(p=self.tabBook, text='2D Axisymmetric')
+        tab2d = FXHorizontalFrame(p=self.tabBook, opts=LAYOUT_FILL_X)
+        FXLabel(p=tab2d, text='Axisymmetric section', opts=JUSTIFY_LEFT)
+        FXTabItem(p=self.tabBook, text='3D Solid')
+        tab3d = FXHorizontalFrame(p=self.tabBook, opts=LAYOUT_FILL_X)
+        self._row(tab3d, 'sectorAngle')
+        FXLabel(p=tab3d, text='360 = full vessel', opts=JUSTIFY_LEFT)
+        self.tabBook.setCurrent(1 if form.kwDim.getValue() == '3D' else 0)
+
+        head = self._group(left, 'Head type')
+        choices = FXHorizontalFrame(p=head, opts=LAYOUT_FILL_X)
+        for offset, (name, title) in enumerate(HEAD_LABELS.items()):
+            item_id = self.ID_HEAD + offset
+            self.head_buttons[name] = FXRadioButton(p=choices, text=title, tgt=self, sel=item_id)
+            FXMAPFUNC(self, SEL_COMMAND, item_id, getattr(Type3BuilderDialog, 'on_' + name))
+        self._row(head, 'ellipRatio', 'alpha0Deg')
+        FXButton(p=head, text='Restore geometry preset', tgt=self, sel=self.ID_PRESET,
+                 opts=BUTTON_NORMAL | LAYOUT_LEFT)
+
+        barrel = self._group(left, 'Barrel and length (mm)')
+        self._row(barrel, 'barrelOuterDiameter', 'linerThickness')
+        self._row(barrel, 'barrelLength')
+        self.length_mode = FXCheckButton(p=barrel, text='Drive overall length with Ln',
+                                         tgt=self, sel=self.ID_LENGTH_MODE)
+        self.length_mode.setCheck(form.length_by_neck)
+        self._row(barrel, 'overallLength', 'neckStraightLength')
+
+        dome = self._group(left, 'Dome and knuckle (mm)')
+        self._row(dome, 'knuckleThickness', 'knuckleLength')
+
+        neck = self._group(left, 'Neck and shoulder (mm)')
+        self._row(neck, 'neckInnerDiameter', 'neckOuterDiameter')
+        self.shoulder_mode = FXCheckButton(p=neck, text='Drive outer radius with shoulder S',
+                                           tgt=self, sel=self.ID_SHOULDER_MODE)
+        self.shoulder_mode.setCheck(form.shoulder_by_thickness)
+        self._row(neck, 'neckFillet', 'shoulderThickness')
+        self._row(neck, 'poleFillet', 'boreFillet')
+        FXLabel(p=neck, text='S is measured axially at Do / 2.', opts=JUSTIFY_LEFT)
+
+        self.preview = FXLabel(p=right, text='', opts=LAYOUT_TOP)
+        self.readout = FXLabel(p=right, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
+        self.status = FXLabel(p=right, text='', opts=JUSTIFY_LEFT | LAYOUT_FILL_X)
+
+        FXMAPFUNC(self, SEL_COMMAND, self.ID_SPACE, Type3BuilderDialog.on_space)
+        FXMAPFUNC(self, SEL_COMMAND, self.ID_LENGTH_MODE, Type3BuilderDialog.on_drive)
+        FXMAPFUNC(self, SEL_COMMAND, self.ID_SHOULDER_MODE, Type3BuilderDialog.on_drive)
+        FXMAPFUNC(self, SEL_COMMAND, self.ID_PRESET, Type3BuilderDialog.on_preset)
+        self._sync_controls()
+        self._initializing = False
+        self.refresh_preview()
+
+        app = getAFXApp()
+        width_limit = app.getAFXMainWindow().getWidth()
+        height_limit = app.getAFXMainWindow().getHeight()
+        if hasattr(app, 'getRootWindow'):
+            screen = app.getRootWindow()
+            width_limit = max(width_limit, screen.getWidth())
+            height_limit = max(height_limit, screen.getHeight())
+        width = min(columns.getDefaultWidth() + 38, max(450, width_limit - 48))
+        height = min(columns.getDefaultHeight() + 93, max(330, height_limit - 102))
+        self.resize(width, height)
+        _gui_log('V1.2 dialog %s x %s' % (width, height))
+
+    @staticmethod
+    def _group(parent, label):
+        return FXGroupBox(p=parent, text=label, opts=FRAME_GROOVE | LAYOUT_FILL_X)
+
+    def _row(self, parent, *names):
+        row = FXHorizontalFrame(p=parent, opts=LAYOUT_FILL_X)
+        for name in names:
+            keyword = self.form.keywords[name]
+            field = AFXTextField(p=row, ncols=8, labelText=FIELD_LABELS[name],
+                                 tgt=keyword, sel=0)
+            field.setText(format(keyword.getValue(), '.8g'))
+            self.fields[name] = field
+
+    def _set_field(self, name, value):
+        self.form.keywords[name].setValue(value)
+        self.fields[name].setText(format(value, '.8g'))
+
+    def _sync_controls(self):
+        head = self.form.kwHead.getValue()
+        for name, button in self.head_buttons.items():
+            button.setCheck(name == head)
+        controls = {
+            'ellipRatio': head == 'semiellipsoidal',
+            'alpha0Deg': head == 'isotensoid',
+            'overallLength': not self.form.length_by_neck,
+            'neckStraightLength': self.form.length_by_neck,
+            'neckFillet': not self.form.shoulder_by_thickness,
+            'shoulderThickness': self.form.shoulder_by_thickness,
+        }
+        for name, editable in controls.items():
+            field = self.fields[name]
+            if editable:
+                field.enable()
+            else:
+                field.disable()
+
+    def on_space(self, sender, selector, ptr):
+        self.refresh_preview()
+        return 1
+
+    def on_drive(self, sender, selector, ptr):
+        self.form.length_by_neck = bool(self.length_mode.getCheck())
+        self.form.shoulder_by_thickness = bool(self.shoulder_mode.getCheck())
+        self._sync_controls()
+        self.refresh_preview()
+        return 1
+
+    def on_preset(self, sender, selector, ptr):
+        self.length_mode.setCheck(True)
+        self.shoulder_mode.setCheck(True)
+        for name, value in field_defaults(self.form.kwHead.getValue()).items():
+            if name != 'sectorAngle':
+                self._set_field(name, value)
+        return self.on_drive(sender, selector, ptr)
+
+    def on_hemispherical(self, sender, selector, ptr):
+        return self._applyHead('hemispherical')
+
+    def on_semiellipsoidal(self, sender, selector, ptr):
+        return self._applyHead('semiellipsoidal')
+
+    def on_isotensoid(self, sender, selector, ptr):
+        return self._applyHead('isotensoid')
+
+    def _applyHead(self, head):
+        self.form.kwHead.setValue(head)
+        self._sync_controls()
+        self.refresh_preview()
+        return 1
+
+    def _snapshot(self):
+        dim = '3D' if self.tabBook.getCurrent() == 1 else '2D'
+        self.form.kwDim.setValue(dim)
+        self.form.kwModel.setValue(MODEL_NAME[dim])
+        head = self.form.kwHead.getValue()
+        inactive = {
+            'overallLength' if self.form.length_by_neck else 'neckStraightLength',
+            'neckFillet' if self.form.shoulder_by_thickness else 'shoulderThickness',
+        }
+        if head != 'semiellipsoidal':
+            inactive.add('ellipRatio')
+        if head != 'isotensoid':
+            inactive.add('alpha0Deg')
+        if dim == '2D':
+            inactive.add('sectorAngle')
+        return dim, head, tuple((name, field.getText().strip())
+                                for name, field in self.fields.items() if name not in inactive)
+
+    @staticmethod
+    def _active_values(snapshot):
+        _, head, values = snapshot
+        fields = {'headType': head}
+        for name, text in values:
+            try:
+                fields[name] = float(text)
+            except ValueError:
+                raise ProfileError('%s requires a number.' % FIELD_LABELS[name])
+        return fields
+
+    def build_arguments(self):
+        snapshot = self._snapshot()
+        arguments = self._active_values(snapshot)
+        arguments.update(modelDim=snapshot[0], modelName=MODEL_NAME[snapshot[0]])
+        return arguments
+
+    def processUpdates(self):
+        if not getattr(self, '_initializing', True):
+            self.refresh_preview()
+
+    def refresh_preview(self):
+        snapshot = self._snapshot()
+        if snapshot == self._last_snapshot:
+            return self._profile
+        self._last_snapshot = snapshot
+        try:
+            self._profile = generate_profile(self._active_values(snapshot))
+        except ProfileError as exc:
+            self._profile = None
+            self.error = str(exc)
+            self.status.setText('\n'.join(textwrap.wrap(self.error, 47)))
+            self.readout.setText('')
+            self._show_reference(snapshot[1])
+            return None
+
+        self.error = ''
+        p, d = self._profile['params'], self._profile['derived']
+        self._set_field('overallLength' if self.form.length_by_neck else 'neckStraightLength',
+                        p['overallLength'] if self.form.length_by_neck else d['outerNeckStraight'])
+        self._set_field('neckFillet' if self.form.shoulder_by_thickness else 'shoulderThickness',
+                        p['neckFillet'] if self.form.shoulder_by_thickness else d['shoulderThickness'])
+        summary = ('L  %.2f     Single end  %.2f     l2  %.2f mm\n'
+                   'Ln  %.2f     S  %.2f     Rnf  %.2f mm')
+        self.readout.setText(summary % (p['overallLength'], d['poleFace'] - d['y_eq'],
+                                        d['domeDepth'], d['outerNeckStraight'],
+                                        d['shoulderThickness'], p['neckFillet']))
+        warning = self._profile['warnings'][:1]
+        self.status.setText('\n'.join(textwrap.wrap(warning[0], 47)) if warning else '')
+        try:
+            render_preview(self._profile, self._preview_path)
+            self._show_icon(self._preview_path)
+        except Exception:
+            if not self._preview_error_logged:
+                _gui_log('Live preview fallback:\n' + traceback.format_exc())
+                self._preview_error_logged = True
+            self._show_reference(snapshot[1])
+        return self._profile
+
+    def _show_icon(self, path):
+        icon = afxCreateIcon(path)
+        if not icon:
+            raise IOError('Cannot load preview %s' % path)
+        icon.create()
+        self.preview.setIcon(icon)
+        self._preview_icon = icon
+        self.preview.recalc()
+        self.preview.update()
+
+    def _show_reference(self, head):
+        self._show_icon(os.path.join(_THIS_DIR, 'type3_schematic_%s.png' % head))
+        text = self.status.getText()
+        self.status.setText((text + '\n' if text else '') + 'Showing head preset for reference.')
+
