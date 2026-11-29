@@ -22,7 +22,7 @@ from type3_preview import field_defaults, render_preview
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 TYPE3_AUTHOR_CREDIT = '(created by IY, China University of Petroleum (East China))'
-TYPE3_WINDOW_TITLE = 'Type-III Vessel Builder V1.2 ' + TYPE3_AUTHOR_CREDIT
+TYPE3_WINDOW_TITLE = 'Type-III Vessel Builder V1.0 ' + TYPE3_AUTHOR_CREDIT
 MODEL_NAME = {'2D': 'TypeIII_Vessel_Axi', '3D': 'TypeIII_Vessel'}
 HEAD_LABELS = {'semiellipsoidal': 'Ellipsoidal',
                'isotensoid': 'Isotensoid'}
@@ -213,7 +213,7 @@ class Type3BuilderDialog(AFXDataDialog):
         self.resize(width, height)
         self._initializing = False
         self.refresh_preview()
-        _gui_log('V1.2 dialog %s x %s' % (width, height))
+        _gui_log('V1.0 dialog %s x %s' % (width, height))
 
     @staticmethod
     def _group(parent, label):
@@ -238,7 +238,7 @@ class Type3BuilderDialog(AFXDataDialog):
         name = self._help_fields[SELID(selector)]
         value = field_defaults(self.form.kwHead.getValue())[name]
         unit = {'ellipRatio': '', 'alpha0Deg': '°', 'sectorAngle': '°'}.get(name, ' mm')
-        message = '%s\n\n%s\n\nV1.2 预置值  %.6g%s' % (
+        message = '%s\n\n%s\n\nV1.0 预置值  %.6g%s' % (
             FIELD_LABELS[name], FIELD_HELP[name], value, unit)
         showAFXInformationDialog(self, message)
         return 1

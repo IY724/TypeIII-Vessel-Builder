@@ -45,13 +45,13 @@ try:
         icon=None,
         kernelInitString='import type3_builder_kernel',
         applicableModules=ALL,
-        version='1.2',
+        version='1.0',
         author='IY, China University of Petroleum (East China)',
         description='Parameterized Type-III vessel geometry: 2D axisymmetric '
                     '(default) or 3D solid with custom sector angle; integral '
                     'metal body (liner + boss unified), ellipsoidal and isotensoid heads, '
                     'knuckle gradient thickness, length and shoulder control, live dimensioned preview.',
         helpUrl='N/A')
-    _log('registered OK (V1.2)')
+    _log('registered OK (V1.0)')
 except Exception:
     _log('REGISTER FAILED:' + chr(10) + traceback.format_exc())

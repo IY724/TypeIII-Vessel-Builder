@@ -48,7 +48,7 @@ def check_field_help(dialog):
             assert len(received) == 1 and received[0][0] is dialog
             text = received[0][1]
             assert text.startswith(gui.FIELD_LABELS[name] + '\n\n')
-            assert 'V1.2 预置值' in text
+            assert 'V1.0 预置值' in text
             shown[name] = text
     finally:
         gui.showAFXInformationDialog = original
