@@ -68,3 +68,14 @@
 | 椭球，`k = 1`（半球） | `1583.33` | `25.26` |
 | 椭球，`k = 1.2` | `1524.44` | `24.42` |
 | 等张力，`a0 = 5°` | `1446.28` | `21.43` |
+
+## 用 Skill 由 Agent 驱动（网页表单交付）
+
+不想手动填 Abaqus 对话框时，可使用配套 Skill `type3-vessel-cad`（本仓库 `skill/` 目录）：
+
+1. 将 `skill/` 目录复制到 Agent 的 skills 目录（如 `~/.agents/skills/type3-vessel-cad/`）。
+2. 对 Agent 说"生成一个三型储氢瓶"（或直接给出尺寸）——Agent 自动探测环境并打开网页表单。
+3. 表单与 Abaqus 插件 GUI 同一套字段、按默认值预填，改完点"生成请求"，窗口自动关闭。
+4. Agent 收到参数后自动完成预检与交付：`.cae`、STEP、全剖面 DXF；装了 AutoCAD 还会附带 DWG。
+
+![Skill 网页参数表单](manual/img/form_preview.png)
