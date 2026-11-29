@@ -77,10 +77,10 @@ DEFAULT_PARAMS = {
     'neckFillet': 28.0,             # R_nf 颈-封头宽肩圆角（对齐图 3.9 过渡形态与
                                     # 四型瓶 R_so=30/R_si=28 量级；圆弧凸出恒厚
                                     # 偏置曲线形成连续增厚楔，缓解过渡区应力集中）
-    'poleFillet': 3.0,              # r_pf 瓶口端面两角圆角（孔口侧与口缘侧，两端对称；
-                                    # 经验值，无文献出处——图 2.5(a) 瓶口凸台示意直角
-                                    # 且未标圆角，真实内胆瓶口必带圆角：成形防裂 +
-                                    # 疲劳载荷下尖角为裂纹源；0 = 直角，保持示意图画法）
+    'poleFillet': 0.0,              # r_pf 瓶口端面两角圆角（孔口侧与口缘侧，两端对称）。
+                                    # 默认 0 = 直角（用户 2026-11-29 看 DXF 图纸后定稿，
+                                    # 对齐图 2.5(a) 瓶口直角画法）；需要时填正值，须小于
+                                    # (Do − Di)/4
     'boreFillet': 5.0,              # R_bf 孔口-封头内曲线过渡圆角（孔壁与内曲线近正交
                                     # 折角处，两端对称；经验值，无文献出处——对齐四型瓶
                                     # 同位置参数 R_bf 的命名与作用；0 = 直角，保持
@@ -98,10 +98,10 @@ DESIGN_INPUTS = ('barrelOuterDiameter', 'neckInnerDiameter', 'neckOuterDiameter'
                  'neckStraightLength', 'shoulderThickness')
 PROFILE_INPUTS = frozenset(DEFAULT_PARAMS).union(DESIGN_INPUTS)
 
-REFERENCE_VOLUME = 12334994.0   # mm^3，默认参数 k=1.2 半椭球预置（Pappus；法向恒厚壁
-                                # + R_nf=28 宽肩圆角 + 连续切点精化 + r_pf=3 瓶口端面
-                                # 圆角 + R_bf=5 孔口圆角；2026-11-22 两轮圆角后自
-                                # 12337626.0 更新；两参数置 0 精确回到旧值）
+REFERENCE_VOLUME = 12336443.810140224  # mm^3，默认参数 k=1.2 半椭球预置（Pappus；法向恒厚壁，
+                                # + R_nf=28 宽肩圆角 + 连续切点精化 + R_bf=5 孔口圆角，
+                                # r_pf=0 瓶口直角；2026-11-29 r_pf 默认 3→0 后自
+                                # 12334994.0 更新）
 
 # ---- 尺寸协调性诊断阈值（advisory：只产生 warnings 提示，不拦截建模） ----
 # 归因分两类，提示信息中必须区分，不得把经验阈值说成文献结论：
@@ -1016,7 +1016,7 @@ def _as_bool(val, default):
 # --------------------------------------------------------------------------
 
 CAD_KW_EXTRA = ('revolveAngle', 'cadOutDir', 'exportStep', 'exportDxf',
-                'paramsFile')
+                'paramsFile', 'modelDim')
 
 
 def export_cad(**kw):
@@ -1025,6 +1025,7 @@ def export_cad(**kw):
     几何参数同 DEFAULT_PARAMS（13 个）。附加参数：
       revolveAngle  旋转角（默认 360=全周；按实际输入角度导出，如 10=楔形扇区）。
                     CAD 导出不受 GUI sectorAngle 影响，以本参数为准。
+                    仅 modelDim='3D' 有效；'2D' 导出轴对称截面面模型，角度忽略。
       cadOutDir     输出目录（默认当前工作目录，不存在则创建）
       exportStep    是否导出 STEP（默认 True；需 Abaqus 内核，临时模型导完即删）
       exportDxf     是否导出 DXF（默认 True；纯 Python，无需 Abaqus）
@@ -1057,6 +1058,11 @@ def export_cad(**kw):
         raise ProfileError('revolveAngle 必须为数值，得到 %r' % (kw.get('revolveAngle'),))
     if not math.isfinite(revolve_angle) or not 0.0 < revolve_angle <= 360.0:
         raise ProfileError('revolveAngle 须在 (0, 360]，得到 %r' % revolve_angle)
+    model_dim = str(kw.get('modelDim', '3D')).strip().upper()
+    if model_dim == 'AXISYMMETRIC':
+        model_dim = '2D'
+    if model_dim not in ('2D', '3D'):
+        raise ProfileError("modelDim 必须是 '2D' 或 '3D'，得到 %r" % (kw.get('modelDim'),))
     out_dir = os.path.abspath(str(kw.get('cadOutDir') or os.getcwd()))
     if not os.path.isdir(out_dir):
         os.makedirs(out_dir)
@@ -1068,10 +1074,11 @@ def export_cad(**kw):
 
     step_path = None
     volume = None
+    area_mm2 = None
     if export_step:
         try:
             from abaqus import mdb
-            from abaqusConstants import (THREE_D, DEFORMABLE_BODY, ON, HIGH)
+            from abaqusConstants import (THREE_D, AXISYMMETRIC, DEFORMABLE_BODY, ON, HIGH)
             import caeModules  # noqa: F401
         except Exception as exc:
             raise RuntimeError('STEP 导出需在 Abaqus 内核中运行（abaqus cae）；'
@@ -1088,15 +1095,27 @@ def export_cad(**kw):
         ax_half = profile['derived']['poleFace'] + 30.0
         sk.ConstructionLine(point1=(0.0, -ax_half), point2=(0.0, ax_half))
         draw_profile(sk, profile['segments'])
-        part = model.Part(name='Vessel', dimensionality=THREE_D,
-                          type=DEFORMABLE_BODY)
-        part.BaseSolidRevolve(sketch=sk, angle=revolve_angle,
-                              flipRevolveDirection=ON)
-        part.checkGeometry(detailed=ON, level=20)
-        assert len(part.cells) == 1, ('CAD 导出实体应为单连通 cell，得到 %d'
-                                      % len(part.cells))
-        volume = part.getMassProperties(relativeAccuracy=HIGH)['volume']
-        step_path = os.path.join(out_dir, '%s_%gdeg.stp' % (tmp_name, revolve_angle))
+        if model_dim == '2D':
+            # 轴对称截面面模型：子午面区域直接作为面写入 STEP（单面）。
+            part = model.Part(name='Vessel', dimensionality=AXISYMMETRIC,
+                              type=DEFORMABLE_BODY)
+            part.BaseShell(sketch=sk)
+            assert len(part.faces) == 1, ('CAD 导出面模型应为单面，得到 %d'
+                                          % len(part.faces))
+            area_mm2 = part.faces[0].getSize(printResults=False)
+            volume = None
+            step_path = os.path.join(out_dir, '%s_section.stp' % tmp_name)
+        else:
+            part = model.Part(name='Vessel', dimensionality=THREE_D,
+                              type=DEFORMABLE_BODY)
+            part.BaseSolidRevolve(sketch=sk, angle=revolve_angle,
+                                  flipRevolveDirection=ON)
+            part.checkGeometry(detailed=ON, level=20)
+            assert len(part.cells) == 1, ('CAD 导出实体应为单连通 cell，得到 %d'
+                                          % len(part.cells))
+            volume = part.getMassProperties(relativeAccuracy=HIGH)['volume']
+            area_mm2 = None
+            step_path = os.path.join(out_dir, '%s_%gdeg.stp' % (tmp_name, revolve_angle))
         part.writeStepFile(fileName=step_path)
         del mdb.models[tmp_name]        # 临时模型：交付物是 STEP 文件本身
         model_name = tmp_name
@@ -1110,21 +1129,27 @@ def export_cad(**kw):
     pappus_full = loop_volume_moment(pts, 360.0)
     record = {'savedBy': 'type3_builder_kernel.export_cad',
               'params': profile['params'], 'revolveAngle': revolve_angle,
+              'modelDim': model_dim, 'stepKind': 'face' if model_dim == '2D' else 'solid',
               'designInputs': profile['designInputs'], 'derived': profile['derived'],
               'step': step_path, 'dxf': dxf_path,
-              'volume_mm3': volume, 'pappusFullVolume_mm3': pappus_full,
+              'volume_mm3': volume, 'area_mm2': area_mm2,
+              'pappusFullVolume_mm3': pappus_full,
               'time': time.strftime('%Y-%m-%d %H:%M:%S')}
     record_path = _write_params_record(model_name, out_dir, record)
 
     report = {'status': 'EXPORTED', 'model': model_name,
               'revolveAngle': revolve_angle, 'cadOutDir': out_dir,
               'step': step_path, 'dxf': dxf_path, 'paramsRecord': record_path,
-              'volume_mm3': volume, 'pappusFullVolume_mm3': pappus_full,
+              'modelDim': model_dim,
+              'stepKind': 'face' if model_dim == '2D' else 'solid',
+              'volume_mm3': volume, 'area_mm2': area_mm2,
+              'pappusFullVolume_mm3': pappus_full,
               'warnings': profile['warnings'], 'params': profile['params'],
               'derived': profile['derived']}
     print('TYPE3_CAD_OK %s' % json.dumps(
         {'step': step_path, 'dxf': dxf_path, 'revolveAngle': revolve_angle,
-         'volume_mm3': volume, 'pappusFullVolume_mm3': pappus_full}))
+         'stepKind': report['stepKind'], 'volume_mm3': volume,
+         'area_mm2': area_mm2, 'pappusFullVolume_mm3': pappus_full}))
     return report
 
 

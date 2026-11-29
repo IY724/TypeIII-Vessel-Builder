@@ -48,7 +48,7 @@
 | 封头壁厚 tk、折边长度 Lk | `knuckleThickness`、`knuckleLength` | 12、100 |
 | 瓶口内径 Di、外径 Do | `neckInnerDiameter`、`neckOuterDiameter` | 44、74 |
 | 轴向肩厚 S、肩颈外圆角 Rnf | `shoulderThickness`、`neckFillet` | S = 32，Rnf 随封头反算。指定 Rnf 时填写圆角 |
-| 端面圆角 Rp、孔口圆角 Rb | `poleFillet`、`boreFillet` | 3、5 |
+| 端面圆角 Rp、孔口圆角 Rb | `poleFillet`、`boreFillet` | 0、5 |
 | 3D 旋转角 | `angle` | 新建 CAD 请求默认 360°，填 10° 生成楔形。复用记录时沿用原角度 |
 
 ![极部](img/render_pole_zoom.png)

@@ -46,7 +46,7 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
 | `Do` Neck OD | 74 | 瓶口外侧直段的外径，须大于 `Di`。直颈径向壁厚为 `(Do − Di)/2`。 |
 | `Rnf` Outer radius | 随封头反算 | 连接外直颈和封头外轮廓的圆角半径。已知圆角时取消勾选 **Drive outer radius with shoulder S**，再填为正值。 |
 | `S` Axial shoulder | 32 | 在半径 `Do/2` 处，从实际内表面到外肩圆角与直颈切点的轴向距离。需要直接控制肩厚时勾选 **Drive outer radius with shoulder S**，再填 `S`。 |
-| `Rp` End fillet | 3 | 瓶口端面内外两缘用同一圆角。填 0 保留折角，正值须小于 `(Do − Di)/4`。 |
+| `Rp` End fillet | 0 | 瓶口端面内外两缘圆角，默认直角。需要圆角时填正值，须小于 `(Do − Di)/4`。 |
 | `Rb` Bore fillet | 5 | 瓶口孔壁与封头内表面的过渡圆角。填 0 保留折角，收到无法相切的提示时减小半径。 |
 
 默认编辑 `Ln` 和 `S`，插件据此反算 `L` 和 `Rnf`。两组输入可独立切换。

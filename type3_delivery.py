@@ -144,6 +144,26 @@ def check_step(path, expected_volume):
         del mdb.models[name]
 
 
+def check_step_face(path, expected_area):
+    from abaqus import mdb
+    from abaqusConstants import DEFORMABLE_BODY, THREE_D
+
+    name = 'Type3StepVerification'
+    model = mdb.Model(name=name)
+    try:
+        geometry = mdb.openStep(fileName=path, scale=1.0)
+        part = model.PartFromGeometryFile(name='Imported', geometryFile=geometry, bodyNum=1,
+                                          dimensionality=THREE_D, type=DEFORMABLE_BODY)
+        area = part.faces[0].getSize(printResults=False) if part.faces else None
+        difference = relative_difference(area, expected_area)
+        if not part.geometryValidity or len(part.faces) != 1 or difference > 1e-3:
+            raise RuntimeError('STEP 回读失败：面数 %d，面积偏差 %.3g'
+                               % (len(part.faces), difference))
+        return {'faces': len(part.faces), 'area_mm2': area, 'relDiff': difference}
+    finally:
+        del mdb.models[name]
+
+
 def python_exe():
     """Prefer a real CPython over the host interpreter (Abaqus may embed one)."""
     import shutil
@@ -209,13 +229,17 @@ def deliver(plan):
         if 'step' in outputs or wants_dxf:
             cad = kernel.export_cad(cadOutDir=str(folder), revolveAngle=plan['revolveAngle'],
                                     exportStep='step' in outputs, exportDxf=wants_dxf,
-                                    **params)
+                                    modelDim=plan['modelDim'], **params)
             for kind in ('step', 'dxf'):
                 if cad[kind]:
                     result['files'][kind] = cad[kind]
             result['params'] = cad['params']
             result['paramsRecord'] = cad['paramsRecord']
-            if 'step' in outputs:
+            if 'step' in outputs and plan['modelDim'] == '2D':
+                # 2D：STEP 是轴对称截面面模型，按面积校验
+                result['checks']['stepReadback'] = check_step_face(cad['step'],
+                                                                   cad['area_mm2'])
+            elif 'step' in outputs:
                 volume = cad['volume_mm3']
                 expected = cad['pappusFullVolume_mm3'] * plan['revolveAngle'] / 360.0
                 difference = relative_difference(volume, expected)
@@ -256,9 +280,14 @@ def deliver(plan):
             result['model'] = built['model']
             volume = built['volumes_mm3']['Vessel']
             result['checks']['caeVolume_mm3'] = volume
-            if 'step' in outputs:
-                target = volume * plan['revolveAngle'] / 360.0 if plan['modelDim'] == '2D' else volume
-                difference = relative_difference(cad['volume_mm3'], target)
+            if 'step' in outputs and plan['modelDim'] == '2D':
+                difference = relative_difference(cad['area_mm2'],
+                                                built['areas_mm2']['Vessel'])
+                if difference > 5e-3:
+                    raise RuntimeError('CAE 与 STEP 面积偏差 %.3g' % difference)
+                result['checks']['caeStepRelDiff'] = difference
+            elif 'step' in outputs:
+                difference = relative_difference(cad['volume_mm3'], volume)
                 if difference > 5e-3:
                     raise RuntimeError('CAE 与 STEP 体积偏差 %.3g' % difference)
                 result['checks']['caeStepRelDiff'] = difference
