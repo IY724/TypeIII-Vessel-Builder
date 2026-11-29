@@ -14,7 +14,8 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import type3_builder_kernel as kernel
 
 
-OUTPUT_TYPES = {'cae': 'cae', 'stp': 'step', 'step': 'step', 'cad': 'dxf', 'dxf': 'dxf'}
+OUTPUT_TYPES = {'cae': 'cae', 'stp': 'step', 'step': 'step', 'cad': 'dxf', 'dxf': 'dxf',
+                'dwg': 'dwg'}
 REQUEST_KEYS = {'outputs', 'outputRoot', 'modelDim', 'angle', 'paramsFile', 'params'}
 
 
@@ -40,12 +41,12 @@ def resolve_request(path):
         raise ValueError('请求包含未知字段：%s' % ', '.join(unknown))
     outputs = request.get('outputs')
     if not isinstance(outputs, list) or not outputs:
-        raise ValueError('outputs 需要列出一种或多种产物：cae、step、dxf')
+        raise ValueError('outputs 需要列出一种或多种产物：cae、step、dxf、dwg')
     names = [str(name).strip().lower().lstrip('.') for name in outputs]
     try:
         outputs = list(dict.fromkeys(OUTPUT_TYPES[name] for name in names))
     except KeyError as exc:
-        raise ValueError('未知产物 %r。可选 cae、step、dxf' % exc.args[0]) from None
+        raise ValueError('未知产物 %r。可选 cae、step、dxf、dwg' % exc.args[0]) from None
 
     changes = request.get('params', {})
     if not isinstance(changes, dict):
@@ -143,6 +144,51 @@ def check_step(path, expected_volume):
         del mdb.models[name]
 
 
+def python_exe():
+    """Prefer a real CPython over the host interpreter (Abaqus may embed one)."""
+    import shutil
+    for candidate in (os.environ.get('TYPE3_PYTHON'), shutil.which('python'),
+                      shutil.which('python3')):
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return sys.executable
+
+
+def autocad_available():
+    """Return (ok, reason). AutoCAD COM is optional: DWG only."""
+    try:
+        import pythoncom  # noqa: F401
+        import win32com.client
+    except ImportError:
+        return False, '未安装 pywin32，无法调用 AutoCAD COM'
+    try:
+        import pythoncom
+        try:
+            win32com.client.GetActiveObject('AutoCAD.Application')
+        except pythoncom.com_error:
+            win32com.client.Dispatch('AutoCAD.Application')
+        return True, ''
+    except Exception as exc:
+        return False, '未检测到可用的 AutoCAD：%s' % exc
+
+
+def convert_dwg(dxf_path, dwg_path):
+    """Convert through the bundled export_dwg helper; raise on failure."""
+    import subprocess
+    helper = SCRIPT_DIR / 'export_dwg.py'
+    if not helper.is_file():
+        helper = SCRIPT_DIR / 'tests' / 'export_dwg.py'
+    if not helper.is_file():
+        raise RuntimeError('缺少 export_dwg.py，无法转换 DWG')
+    completed = subprocess.run(
+        [python_exe(), '-I', str(helper), str(dxf_path), str(dwg_path)],
+        capture_output=True, text=True, timeout=600)
+    if completed.returncode != 0 or not Path(dwg_path).is_file():
+        detail = (completed.stderr or completed.stdout or '').strip().splitlines()
+        raise RuntimeError('DWG 转换失败：%s' % (detail[-1] if detail else '未知原因'))
+    return Path(dwg_path).stat().st_size
+
+
 def deliver(plan):
     outputs = plan['outputs']
     needs_abaqus = 'cae' in outputs or 'step' in outputs
@@ -159,9 +205,10 @@ def deliver(plan):
     saved_cwd = Path.cwd()
     try:
         os.chdir(folder)
-        if 'step' in outputs or 'dxf' in outputs:
+        wants_dxf = 'dxf' in outputs or 'dwg' in outputs
+        if 'step' in outputs or wants_dxf:
             cad = kernel.export_cad(cadOutDir=str(folder), revolveAngle=plan['revolveAngle'],
-                                    exportStep='step' in outputs, exportDxf='dxf' in outputs,
+                                    exportStep='step' in outputs, exportDxf=wants_dxf,
                                     **params)
             for kind in ('step', 'dxf'):
                 if cad[kind]:
@@ -176,13 +223,28 @@ def deliver(plan):
                     raise RuntimeError('STEP 扇区体积与子午线核算偏差 %.3g' % difference)
                 result['checks']['stepPappusRelDiff'] = difference
                 result['checks']['stepReadback'] = check_step(cad['step'], volume)
-            if 'dxf' in outputs:
+            if wants_dxf:
                 with Path(cad['dxf']).open(encoding='ascii') as stream:
                     data = stream.read()
                 polyline_count = data.count('\nPOLYLINE\n')
                 if polyline_count != 2 or not data.rstrip().endswith('\nEOF'):
                     raise RuntimeError('DXF 回读未找到完整的双壁全剖面')
                 result['checks']['dxfPolylines'] = polyline_count
+
+        if 'dwg' in outputs:
+            # DWG is optional: keep DXF when AutoCAD is absent and report why.
+            ok, reason = autocad_available()
+            if not ok:
+                result['status'] = 'PARTIAL'
+                result['warnings'] = list(result.get('warnings', [])) + [
+                    '%s；DWG 未生成，DXF 已保留：%s' % (reason, result['files'].get('dxf', ''))]
+                result['skipped'] = ['dwg']
+            else:
+                dwg_path = Path(cad['dxf']).with_suffix('.dwg')
+                if dwg_path.exists():
+                    dwg_path.unlink()
+                result['files']['dwg'] = str(dwg_path)
+                result['checks']['dwgBytes'] = convert_dwg(cad['dxf'], dwg_path)
 
         if 'cae' in outputs:
             built = kernel.build_vessel(modelDim=plan['modelDim'], **params)
@@ -208,9 +270,11 @@ def deliver(plan):
         for kind, path in result['files'].items():
             if not Path(path).is_file() or not Path(path).stat().st_size:
                 raise RuntimeError('未生成有效的 %s 文件：%s' % (kind, path))
-        if set(result['files']) != set(outputs):
+        skipped = set(result.get('skipped', []))
+        if set(result['files']) | skipped != set(outputs):
             raise RuntimeError('请求的产物尚未齐全')
-        result['status'] = 'OK'
+        if result.get('status') != 'PARTIAL':
+            result['status'] = 'OK'
         write_record(Path(result['paramsRecord']), result)
     except Exception as exc:
         result['status'] = 'FAIL'
