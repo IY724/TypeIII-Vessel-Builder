@@ -753,7 +753,7 @@ def draw_profile(sketch, chain):
 def _dome_inner_pt(params, head, dz):
     """封头内曲线在赤道上方 dz 处的 (r, n_r, n_z)（单位外法线，指向壁侧）。
 
-    与 make_schematics._r_inner 同一锚点约定；n 与 _inner_dome_pts 的解析法线
+    与 DXF/预览绘图同一锚点约定；n 与 _inner_dome_pts 的解析法线
     一致（球/椭球 ∝(r/R², z/b²)，isotensoid ∝(1, −r')）。"""
     R_in = params['barrelRadius']
     r0 = params['boreRadius']
@@ -775,7 +775,7 @@ def write_profile_dxf(path, profile):
     """全剖面（±r 镜像）DXF R12 草图：GEOM 轮廓 + CENTER 轴线 + DIM 尺寸。
 
     坐标映射：DXF X = 轴向 y（瓶长方向），DXF Y = 半径 r（上壁 +r、下壁 −r）。
-    所有尺寸锚点均从 profile 的 params/derived 实时计算（与 make_schematics
+    所有尺寸锚点均从 profile 的 params/derived 实时计算（与预览绘图
     同一锚点约定：圆角弧中点、封头曲线中段、错开避让），禁止手拍坐标。
     文本仅 ASCII（R12 无 Unicode 约定），图题注明 units: mm。
     """

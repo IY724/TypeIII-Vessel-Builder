@@ -123,8 +123,7 @@ Abaqus/CAE 参数化建模插件，用于快速生成 **Ⅲ 型（金属内胆�
   为未倒角设计参考值）——默认由 `R_bf=5` 过渡圆角倒圆（双相切，材料侧切除
   微小尖角）；`R_bf=0` 时保持直角（图 2.5(a) 示意画法）；
 - **颈壁↔封头外曲线**：R_nf 圆弧的圆心高度和切点从封头外轮廓的连续线段求解，
-  半径残差保存在 `derived['filletResidual']`。CAE 边端点
-  半径残差与真实样条切向复核见 `tests/audit_20261118/independent_measurements.py`）。
+  半径残差保存在 `derived['filletResidual']`。
 
 ### 尺寸诊断阈值（advisory，只提示不拦截）
 
@@ -150,16 +149,11 @@ abaqus cae noStartupDialog guiTester=tests/dialog_smoke_gui.py
 
 # Abaqus 内核建模冒烟测试（脚本参考尺寸和界面预置各 6 例）
 abaqus cae noGUI=tests/abaqus_smoke.py     # 结果见 smoke_result.log，失败时进程退出码 1
-
-# 尺寸审计（4 预置 × 2D/3D + k=2 显式 + 360° + 4 个极端尺寸组合，真实 CAE 边采样）
-abaqus cae noGUI=tests/abaqus_dimensions_audit.py   # 写 tests/audit_20261118/
-python tests/audit_20261118/independent_measurements.py   # 独立量测边与夹角
 ```
 
 历史验收（2026-11-18 审计轮和 2026-11-22 CAD 导出、瓶口圆角轮）：Abaqus
 冒烟 6/6（退出码 0）；封头恒厚法向壁厚 CAE 实测 ≈10.00 mm；尺寸审计 13/13 建模成功
-（含极端尺寸，几何有效 + 诊断提示）；连接折角实测与容差记录见
-`tests/audit_20261118/ISSUES_AND_ACCEPTANCE.md`。瓶口圆角（r_pf=3 端面两角 +
+（含极端尺寸，几何有效 + 诊断提示）。瓶口圆角（r_pf=3 端面两角 +
 R_bf=5 孔口过渡）加入后 REFERENCE_VOLUME 更新为 12334994.0 mm³（两参数置 0 精确
 回到旧值 12337626.0，逐级可复现：12336175.9 → 12334994.0）；CAD 导出验收 2/2
 （360°+10°：STEP 回环重导入体积偏差 ≤1.1e-6；360° 对 REFERENCE 偏差 2.3e-6；
@@ -243,5 +237,7 @@ python -I tests/export_dwg.py cad/TypeIII_Vessel_profile.dxf cad/TypeIII_Vessel.
 | `type3_delivery.py` | Agent 请求入口，统一建模参数及交付记录 |
 | `type3_preview.py` | 使用同一轮廓绘制预览与尺寸标注（Abaqus 2025 自带 Pillow） |
 | `type3_schematic_*.png` | 三种封头的预置参考图 |
-| `make_schematics.py` | 从预览绘图模块重新生成预置参考图 |
 | `tests/` | 几何测试、CAD 导出测试/runner（`export_cad.py`、`export_dxf.py`、`test_cad_export.py`、`render_dxf_preview.py`）与 Abaqus 冒烟测试 |
+| `cad/` | CAD 交付产物（STEP / DXF / DWG / 参数记录） |
+| `manual/` | 使用说明书与插图 |
+| `renders/TypeIII_Vessel_Models.cae` | 三种封头的 Abaqus CAE 模型 |

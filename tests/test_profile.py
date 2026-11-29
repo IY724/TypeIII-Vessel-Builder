@@ -57,7 +57,7 @@ def main():
     for head in k.HEAD_TYPES:
         p = dict(P, headType=head)
         if head == 'hemispherical':
-            # 与 GUI/make_schematics 的半球自动加长一致：深封头 + 宽肩圆角
+            # 与 GUI 预置的半球自动加长一致：深封头 + 宽肩圆角
             # 在 L=1520 下放不下（回钩拦截），自动加长到 1570
             p['overallLength'] = 1570.0
         prof = k.generate_profile(p)

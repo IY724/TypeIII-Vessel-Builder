@@ -9,7 +9,7 @@
 | 产物 | 文件 | 说明 |
 |---|---|---|
 | DXF 草图 | `<模型名>_profile.dxf` | 全剖面图（±r 镜像+中心线+标注），mm |
-| STEP | `<模型名>_<角度>deg.stp` | 旋转实体，角度任意（360=全周，10=楔形） |
+| STEP | `<模型名>_<角度>deg.stp` | 旋转实体，角度任意（360=全周，10=楔形）；2D 为截面面模型 `_section.stp` |
 | Abaqus 模型 | `.cae` | 2D 轴对称 / 3D |
 | DWG（可选） | `<模型名>.dwg` | 需本机 AutoCAD |
 
@@ -49,7 +49,7 @@
 | 瓶口内径 Di、外径 Do | `neckInnerDiameter`、`neckOuterDiameter` | 44、74 |
 | 轴向肩厚 S、肩颈外圆角 Rnf | `shoulderThickness`、`neckFillet` | S = 32，Rnf 随封头反算。指定 Rnf 时填写圆角 |
 | 端面圆角 Rp、孔口圆角 Rb | `poleFillet`、`boreFillet` | 0、5 |
-| 3D 旋转角 | `angle` | 新建 CAD 请求默认 360°，填 10° 生成楔形。复用记录时沿用原角度 |
+| 3D 旋转角 | `angle` | 新建 CAD 请求默认 360°，填 10° 生成楔形。复用记录时沿用原角度；2D 模型无旋转角 |
 
 ![极部](img/render_pole_zoom.png)
 
