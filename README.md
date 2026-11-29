@@ -17,6 +17,16 @@
 | :---: | :---: | :---: |
 | ![半球封头模型](manual/img/render_hemispherical_iso.png) | ![椭球封头模型](manual/img/render_semiellipsoidal_iso.png) | ![等张力封头模型](manual/img/render_isotensoid_iso.png) |
 
+### CAD 交付物预览
+
+**STEP 实体渲染（360° 整周，默认参数）**
+
+![STEP 实体渲染](manual/img/render_step_360.png)
+
+**CAD 全剖面草图（DXF，±r 镜像 + 中心线 + 尺寸标注）**
+
+![CAD 全剖面草图](manual/img/dxf_full_profile.png)
+
 ## 安装与打开
 
 1. 将仓库中的插件文件放入 Abaqus 插件目录（如 `<Abaqus安装目录>\plugins\type3_vessel_builder\` 或 `%USERPROFILE%\abaqus_plugins\type3_vessel_builder\`）。
