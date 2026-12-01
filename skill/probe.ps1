@@ -2,8 +2,7 @@
 $ErrorActionPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
-$iii = [string][char]0x2162
-$devDir = 'F:\abaqus_temp\Type-' + $iii + '-Vessel-Builder'
+$devDir = 'F:\abaqus_temp\TypeIII-Vessel-Builder'
 
 $ab = Get-Command abaqus -ErrorAction SilentlyContinue
 
