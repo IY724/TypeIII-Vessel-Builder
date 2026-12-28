@@ -1,0 +1,29 @@
+{
+  "outputs": [
+    "cae",
+    "dxf",
+    "step"
+  ],
+  "outputRoot": ".",
+  "paramsFile": null,
+  "acceptWarnings": false,
+  "params": {
+    "modelName": "TypeIII_Vessel",
+    "modelDim": "2D",
+    "sectorAngle": 360,
+    "headType": "semiellipsoidal",
+    "ellipRatio": 1.2,
+    "alpha0Deg": 5,
+    "barrelOuterDiameter": 373,
+    "linerThickness": 6,
+    "barrelLength": 1120,
+    "knuckleThickness": 10,
+    "knuckleLength": 100,
+    "overallLength": 1520,
+    "neckInnerDiameter": 44,
+    "neckOuterDiameter": 74,
+    "neckFillet": 28,
+    "poleFillet": 0,
+    "boreFillet": 5
+  }
+}
