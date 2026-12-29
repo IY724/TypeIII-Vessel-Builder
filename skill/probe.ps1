@@ -1,5 +1,5 @@
 # One-shot environment probe for the type3-vessel-cad skill. Prints one JSON line.
-# Portable: bundled engine, env overrides, PATH, and common install locations.
+# Portable: bundled plugin package, env overrides, PATH, and common install locations.
 $ErrorActionPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
@@ -51,11 +51,11 @@ function Test-Python([string]$cand) {
     return $null
 }
 
-# ---- entry directory (bundled engine first; env override for a repo/plugin copy)
+# ---- entry directory (bundled plugin first; env override for a repo/installed copy)
 $entry = $null
 $cands = @()
 if ($env:TYPE3_ENTRY) { $cands += $env:TYPE3_ENTRY }
-$cands += (Join-Path $skillDir 'engine')
+$cands += (Join-Path $skillDir 'plugin')
 if ($env:VESSEL_ENGINE) { $cands += $env:VESSEL_ENGINE }
 foreach ($c in $cands) {
     if ($c -and (Test-Path -LiteralPath (Join-Path $c $delivery) -PathType Leaf)) { $entry = (Resolve-Path -LiteralPath $c).Path; break }
@@ -68,8 +68,29 @@ if (-not $entry -and $abaqus) {
     if (Test-Path -LiteralPath (Join-Path $cand $delivery) -PathType Leaf) { $entry = $cand }
 }
 if (-not $entry) {
-    foreach ($c in @((Join-Path (Get-Location).Path $pluginDir), (Join-Path (Get-Location).Path 'engine'), (Join-Path (Get-Location).Path 'skill\engine'))) {
+    foreach ($c in @((Join-Path (Get-Location).Path $pluginDir), (Join-Path (Get-Location).Path 'plugin'), (Join-Path (Get-Location).Path 'skill\plugin'))) {
         if ($c -and (Test-Path -LiteralPath (Join-Path $c $delivery) -PathType Leaf)) { $entry = (Resolve-Path -LiteralPath $c).Path; break }
+    }
+}
+
+# ---- installed Abaqus plugin status (bundled plugin vs <Abaqus>\plugins\<name>)
+$pluginPath = $null; $pluginInstalled = $false; $pluginInSync = $false
+if ($abaqus) {
+    $root = Split-Path -Parent (Split-Path -Parent $abaqus)
+    $inst = Join-Path $root ('plugins\' + $pluginDir)
+    if (Test-Path -LiteralPath $inst -PathType Container) {
+        $pluginPath = $inst; $pluginInstalled = $true
+        $src = Join-Path $skillDir 'plugin'
+        if (Test-Path -LiteralPath $src -PathType Container) {
+            $same = $true
+            foreach ($f in (Get-ChildItem -LiteralPath $src -File -ErrorAction SilentlyContinue)) {
+                if ($f.Name -eq 'README.txt') { continue }
+                $b = Join-Path $inst $f.Name
+                if (-not (Test-Path -LiteralPath $b -PathType Leaf)) { $same = $false; break }
+                if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath $b).Hash) { $same = $false; break }
+            }
+            $pluginInSync = $same
+        }
     }
 }
 
@@ -115,4 +136,5 @@ $edge = [bool](Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Pa
         [bool](Test-Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe')
 
 [ordered]@{ entry = $entry; abaqus = $abaqus; python = $python; pillow = $pillow;
-            autocad = $autocad; pywin32 = $pywin32; edge = $edge } | ConvertTo-Json -Compress
+            autocad = $autocad; pywin32 = $pywin32; edge = $edge;
+            pluginInstalled = $pluginInstalled; pluginInSync = $pluginInSync; pluginPath = $pluginPath } | ConvertTo-Json -Compress

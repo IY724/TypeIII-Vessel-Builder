@@ -11,6 +11,7 @@ description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）�
 
 - 网页设计器：实时内联 SVG 子午面（真下标、改参数约 250 ms 形变过渡、点击标注定位输入框、封头示意/显示数值/放大图纸），在页面里提交并查看进度、日志、取消与结果。
 - 无头交付：`describe / precheck / cad / build`，一次生成 `<model>.cae`（Part `Vessel`）、`<model>_sketch.dxf`（真实 LINE/ARC/POLYLINE 双壁全剖面）、STEP（3D 旋转实体 / 2D 轴对称截面面模型）、可选 DWG、`preview.png`、`<model>_params.json`、`delivery_result.json`。
+- Abaqus GUI 插件：技能自带完整插件包 `plugin\`，用 `install_plugin.ps1` 装进 Abaqus/CAE（菜单见下），与无头交付同一套内核。
 - 校验：重开 CAE 核对 Part/体积面积/集合、Pappus 子午线对模型、STEP 回读、DXF 分层/闭合/圆弧采样。
 - 互斥输入：`overallLength↔neckStraightLength`、`neckFillet↔shoulderThickness` 两组开关，页面左侧勾选切换。
 
@@ -20,13 +21,36 @@ description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）�
 | --- | --- | --- |
 | Windows 10/11 + PowerShell | 必需 | probe / 启动脚本用 |
 | 系统 Python 3.8+ | 必需（页面与 CLI） | 标准库即可跑页面与预检；建议装 Pillow（`pip install pillow`）出 `preview.png`，`pip install pywin32` 供 DWG |
-| Abaqus/CAE | 可选 | 只有 CAE/STEP 需要（本机在 2025 验证；其他版本未验证）。没有时页面自动禁用 CAE/STEP，只能出 DXF（及 DWG） |
+| Abaqus/CAE | 可选 | 只有 CAE/STEP 与 GUI 插件需要（本机在 2025 验证；其他版本未验证）。没有时页面自动禁用 CAE/STEP，只能出 DXF（及 DWG） |
 | AutoCAD + pywin32 | 可选 | 只有 DWG 需要；没有时页面禁用 DWG，CLI 记 `PARTIAL` |
 | 浏览器 | 可选 | 页面只监听 `127.0.0.1`；Edge 可用时用应用窗口打开 |
 
-**技能自带交付引擎**：`<skill目录>\engine\` 内已包含 `type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`export_dwg.py` 和三张封头示意图。**不需要克隆仓库、不需要安装 Abaqus 插件**即可运行。若已安装 GUI 插件且想用插件目录，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
+**技能自带完整 Abaqus 插件包**：`<skill目录>\plugin\` 与仓库根目录同源，既是无头交付引擎（`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`export_dwg.py`、示意图），也是 Abaqus/CAE 的 GUI 插件（`type3_plugin.py` 菜单入口 + `type3_builder_db.py` 对话框 + `type3_preview.py` 预览）。**不需要克隆仓库即可运行**；要把 GUI 插件装进 Abaqus 见下一节。若已安装的插件目录要用作引擎，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
 
 可选环境变量（probe 与服务都会读）：`TYPE3_ENTRY`（引擎目录）、`TYPE3_ABAQUS` 或 `ABAQUS_BAT`（`abaqus.bat` 路径）、`TYPE3_PYTHON`（Python 路径）。
+
+## 与 Abaqus GUI 插件联动（安装插件）
+
+技能自带的 `plugin\` 就是完整插件包，装到 Abaqus 的 `plugins` 目录后，Abaqus/CAE 里会出现菜单 **Type-III Vessel Builder**（与无头交付同一套内核与校验，二者可同时使用）。
+
+**用户说“把 type3 插件装到 Abaqus / 装到 Abaqus 2025 / 插件装了吗”时**：
+
+1. 先跑 `probe.ps1` 看 `abaqus`、`pluginInstalled`、`pluginInSync`。
+2. 安装（默认复制到 `<Abaqus根>\plugins\type3_vessel_builder`，已装且一致则直接报 ALREADY_INSTALLED）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\install_plugin.ps1"
+# 指定某个 Abaqus 版本 / 先看会做什么 / 覆盖不同版本 / 建目录联接（改技能即生效）
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\install_plugin.ps1" -AbaqusRoot "D:\ABAQUS2025"
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\install_plugin.ps1" -WhatIf
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\install_plugin.ps1" -Force
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\install_plugin.ps1" -Link
+```
+
+3. 按脚本输出汇报：`INSTALLED / ALREADY_INSTALLED / EXISTS_DIFFERENT`、目标路径；**让用户重启 Abaqus/CAE** 后再看菜单；菜单不出现看 `<Abaqus根>\plugins\type3_vessel_builder\type3_load.log`。`EXISTS_DIFFERENT` 表示本机已有不同版本，先问用户是否覆盖（`-Force`），不要擅自覆盖。
+4. 不需要安装时不要主动装；只用网页设计器/CLI 时不装插件也能跑（入口就是技能的 `plugin` 目录）。
+5. 写权限：装到 Abaqus 安装目录可能需要管理员权限；没有权限就告诉用户，或让用户把技能 `plugin\` 目录手动复制到 `<Abaqus根>\plugins\type3_vessel_builder`。多版本 Abaqus 用 `-AbaqusRoot` 指定，不要猜。
+
 
 ## 环境探测（只跑一次）
 
@@ -36,12 +60,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\probe.ps1"
 
 输出一行 JSON：
 
-- `entry`：含 `type3_delivery.py` 的目录（`$entryRoot`）。默认就是技能自带的 `engine`；正常不会为空。若为空：技能目录被复制/解压不完整，请补全 `engine` 目录，或设 `TYPE3_ENTRY` 指向插件/仓库目录，再不行请用户给出绝对路径，不要猜。
+- `entry`：含 `type3_delivery.py` 的目录（`$entryRoot`）。默认就是技能自带的 `plugin`；正常不会为空。若为空：技能目录被复制/解压不完整，请补全 `plugin` 目录，或设 `TYPE3_ENTRY` 指向插件/仓库目录，再不行请用户给出绝对路径，不要猜。
 - `abaqus`：`abaqus.bat`（自动从 PATH、环境变量、常见安装目录查找，多版本取较新者）。为空时页面自动禁用 CAE/STEP、默认只勾 DXF；需要 CAE/STEP 时请用户安装 Abaqus 或设 `TYPE3_ABAQUS`。
 - `python`：系统 Python 3.8+（自动从环境变量、PATH、py 启动器、常见安装目录查找）。为空时页面与 CLI 都无法运行，请用户安装 Python 3.8+（不要用 Abaqus 自带 Python 跑服务）。
 - `pillow`：false 时实时剖面（内联 SVG）仍正常，仅 `preview.png` 不生成；不影响其他产物。
 - `autocad`、`pywin32`：不同时为 true 时 DWG 不可用（页面禁用该项，CLI 记 `PARTIAL`）。
 - `edge`：true 时用 Edge 应用窗口打开页面（提交后能自动关闭）；否则用默认浏览器。
+- `pluginInstalled` / `pluginInSync` / `pluginPath`：Abaqus 的 `plugins\type3_vessel_builder` 是否已装本插件、是否与技能自带版本一致、安装路径。false 时可问用户是否安装（见下一节）。
 
 **探测结果只供 agent 决策，不向用户汇报**（除非用户问环境问题）。
 
@@ -53,12 +78,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\probe.ps1"
 - “用 type3-vessel-cad 打开设计器，先填好 3D、等张力封头 α₀=8°、总长 1600。”
 - “用 type3-vessel-cad 按这些参数直接出 2D CAE+DXF+STEP：……”（完整参数 → 走 CLI）
 - “用 type3-vessel-cad 只出 DXF 草图。”
+- “把 type3-vessel-cad 的插件装到 Abaqus”（或“装到 Abaqus 2025”“看看插件装了没”）
 
 agent 侧固定动作：跑 probe → 起 `serve_form.py` → 等 `<out>.url` 并用 Edge 应用窗口打开 → 一句话告知 → 等 `<out>.done` → 读 `<out>.result.json` 汇报。用户不需要知道端口、日志路径或探测结果。
 
 ## 主流程：可视化设计器（默认）
 
-1. 起页面服务（独立进程，`--port 0` 自动选端口；`--out` 每次用新文件名，防止读到旧提交）。`--entry` 省略即用技能自带 `engine`；`--abaqus`、`--python` 省略时自动探测；`probe` 的 `abaqus` 为空时不要传 `--abaqus`：
+1. 起页面服务（独立进程，`--port 0` 自动选端口；`--out` 每次用新文件名，防止读到旧提交）。`--entry` 省略即用技能自带 `plugin`；`--abaqus`、`--python` 省略时自动探测；`probe` 的 `abaqus` 为空时不要传 `--abaqus`：
 
 ```powershell
 powershell -NoProfile -Command "Start-Process '<python>' -WindowStyle Hidden -ArgumentList '-I','<skill目录>\serve_form.py','--out','<cwd>\type3_request_<HHmmss>.json','--root','<默认输出目录>','--build','--port','0'"
@@ -96,7 +122,7 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 ## 兜底：对话式 / CLI
 
-用户直接给出完整参数、或浏览器/服务起不来时，agent 写请求 JSON 并走 CLI（`$entryRoot` 默认 `<skill目录>\engine`）：
+用户直接给出完整参数、或浏览器/服务起不来时，agent 写请求 JSON 并走 CLI（`$entryRoot` 默认 `<skill目录>\plugin`）：
 
 ```powershell
 # 预检（纯 Python，不启动 Abaqus）：输出状态、错误/警告、指标、reviewToken、预览 PNG/SVG
@@ -165,7 +191,7 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 ## 常见问题（其他用户先看）
 
-- **probe 的 `entry` 为空**：技能目录不完整（缺 `engine`）；补全或设 `TYPE3_ENTRY` 指向含 `type3_delivery.py` 的目录。
+- **probe 的 `entry` 为空**：技能目录不完整（缺 `plugin`）；补全或设 `TYPE3_ENTRY` 指向含 `type3_delivery.py` 的目录。
 - **probe 的 `python` 为空**：安装 Python 3.8+（python.org，勾 Add to PATH），重开 PowerShell 再 probe；或设 `TYPE3_PYTHON`。不要用 WindowsApps 的 python 占位符。
 - **probe 的 `abaqus` 为空或版本不对**：确认 `abaqus.bat` 存在，设 `TYPE3_ABAQUS` 指向它；多版本机器 probe 取名称较新的安装，可在启动时显式 `--abaqus`。
 - **页面打不开**：看 `<out>.url` 是否生成、`serve_form.py` 进程是否还在；用返回的 URL 原样打开（只绑 127.0.0.1）；端口 0 会自动选空闲端口。
@@ -173,6 +199,9 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 - **没有 `preview.png`**：缺 Pillow（`pip install pillow`）；实时 SVG 与 DXF/CAE/STEP 不受影响。
 - **Abaqus 版本**：仅在 2025 实测；其他版本请先跑一个 `cad` 和一次小模型 `build` 验证；`.cae` 不能跨大版本打开，STEP/DXF 可以。
 - **Abaqus 构建失败/超时**：看 `<req>.delivery.log` 与 `delivery_result.json` 的 `error`；页面可「取消构建」（会结束 Abaqus 进程）；30 分钟超时问用户是否继续。
+- **Abaqus 菜单里没有 Type-III Vessel Builder**：确认插件已装到该版本 Abaqus 的 `plugins\type3_vessel_builder`（多版本机器用 `-AbaqusRoot` 指定）、重启 Abaqus/CAE；看 `type3_load.log` 的 REGISTER FAILED 详情；或直接只用网页设计器/CLI。
+- **安装插件报 EXISTS_DIFFERENT**：本机已有不同版本，先问用户是否 `-Force` 覆盖；脚本不会自动覆盖。
+- **安装插件无权限**：Abaqus 装在受保护目录时需管理员权限；可改用户目录插件路径或手动复制 `plugin\` 到 `<Abaqus根>\plugins\type3_vessel_builder`。
 - **中文路径/空格**：支持，命令里路径要加引号。
 - **构建成功但想改参数**：页面「再改一版」会新建目录；CLI 用 `paramsFile` 复用旧参数只改要动的键，每次生成都新建目录不覆盖。
 
@@ -187,6 +216,6 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 ## 技能目录内容
 
-`SKILL.md`、`probe.ps1`、`serve_form.py`、`form.html`（与 type4-step-vessel-cad 逐字节同一份）、`skill_config.py`（type3 接线）、`sync_engine.ps1`（维护者同步引擎副本用）、`engine\`（内置交付引擎与示意图）、`examples\request_default.json`、`examples\preview_default.png`。
+`SKILL.md`、`probe.ps1`、`serve_form.py`、`form.html`（与 type4-step-vessel-cad 逐字节同一份）、`skill_config.py`（type3 接线）、`install_plugin.ps1`（安装 GUI 插件到 Abaqus）、`sync_plugin.ps1`（维护者同步插件包用）、`plugin\`（完整 Abaqus 插件包，同时是无头交付引擎）、`examples\request_default.json`、`examples\preview_default.png`。
 
-`engine\` 是仓库 `TypeIII-Vessel-Builder` 根目录模块的同步副本；改仓库后运行 `sync_engine.ps1 -RepoDir <仓库目录>` 更新并核对哈希。普通用户无需关心同步。
+`plugin\` 是仓库 `TypeIII-Vessel-Builder` 根目录模块的同步副本（不含测试与日志）；改仓库后运行 `sync_plugin.ps1 -RepoDir <仓库目录>` 更新并核对哈希。普通用户无需关心同步。

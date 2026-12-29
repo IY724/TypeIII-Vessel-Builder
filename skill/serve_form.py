@@ -101,7 +101,7 @@ def _atomic_write(path, text):
 class App(object):
     def __init__(self, args):
         self.args = args
-        entry = args.entry or os.path.join(HERE, 'engine')
+        entry = args.entry or os.path.join(HERE, 'plugin')
         self.entry = os.path.abspath(entry)
         if not os.path.isfile(os.path.join(self.entry, SKILL['delivery_file'])):
             raise SystemExit('entry directory does not contain %s: %s' % (
@@ -575,7 +575,7 @@ def build_handler(app):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--entry', default='',
-                    help='directory holding the skill delivery entry; defaults to <skill>/engine')
+                    help='directory holding the skill delivery entry; defaults to <skill>/plugin')
     ap.add_argument('--out', required=True, help='absolute path of the request JSON to write')
     ap.add_argument('--root', default='', help='default outputRoot shown in the form')
     ap.add_argument('--defaults', default='', help='JSON object overriding initial values')
