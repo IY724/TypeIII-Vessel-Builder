@@ -25,7 +25,7 @@ description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）�
 | AutoCAD + pywin32 | 可选 | 只有 DWG 需要；没有时页面禁用 DWG，CLI 记 `PARTIAL` |
 | 浏览器 | 可选 | 页面只监听 `127.0.0.1`；Edge 可用时用应用窗口打开 |
 
-**技能自带完整 Abaqus 插件包**：`<skill目录>\plugin\` 与仓库根目录同源，既是无头交付引擎（`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`export_dwg.py`、示意图），也是 Abaqus/CAE 的 GUI 插件（`type3_plugin.py` 菜单入口 + `type3_builder_db.py` 对话框 + `type3_preview.py` 预览）。**不需要克隆仓库即可运行**；要把 GUI 插件装进 Abaqus 见下一节。若已安装的插件目录要用作引擎，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
+**技能自带完整 Abaqus 插件包**：`<skill目录>\plugin\` 与仓库根目录同源，既是无头交付引擎（`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`type3_export_dwg.py`、示意图），也是 Abaqus/CAE 的 GUI 插件（`type3_plugin.py` 菜单入口 + `type3_builder_db.py` 对话框 + `type3_preview.py` 预览）。**不需要克隆仓库即可运行**；要把 GUI 插件装进 Abaqus 见下一节。若已安装的插件目录要用作引擎，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
 
 可选环境变量（probe 与服务都会读）：`TYPE3_ENTRY`（引擎目录）、`TYPE3_ABAQUS` 或 `ABAQUS_BAT`（`abaqus.bat` 路径）、`TYPE3_PYTHON`（Python 路径）。
 

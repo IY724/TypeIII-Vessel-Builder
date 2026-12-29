@@ -474,9 +474,9 @@ def _find_win32_python(explicit=None):
 
 def convert_dwg(dxf_path, dwg_path, python_exe=None):
     """Convert DXF -> DWG with the bundled helper; returns (ok, info)."""
-    helper = os.path.join(HERE, 'export_dwg.py')
+    helper = os.path.join(HERE, 'type3_export_dwg.py')
     if not os.path.isfile(helper):
-        return False, 'export_dwg.py missing'
+        return False, 'type3_export_dwg.py missing'
     py = _find_win32_python(python_exe)
     if py is None:
         return False, 'no Python with pywin32 found for AutoCAD COM'

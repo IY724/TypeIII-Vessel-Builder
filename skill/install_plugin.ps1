@@ -26,7 +26,7 @@ $runtime = @(
     'type3_inputs.py',
     'type3_delivery.py',
     'type3_cad.py',
-    'export_dwg.py',
+    'type3_export_dwg.py',
     'type3_schematic_hemispherical.png',
     'type3_schematic_semiellipsoidal.png',
     'type3_schematic_isotensoid.png'

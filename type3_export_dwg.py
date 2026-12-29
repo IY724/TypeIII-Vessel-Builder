@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """DXF → DWG 转换（本机 AutoCAD COM；需要已安装 AutoCAD）。
 
-运行：python -I tests/export_dwg.py <dxf路径> [dwg输出路径]
+运行：python -I type3_export_dwg.py <dxf路径> [dwg输出路径]
 复用当前 AutoCAD 实例或由 COM 启动。通过文档接口打开、保存及回读 DWG。
 """
 import json
@@ -47,7 +47,7 @@ def close_document(doc):
 
 def main():
     if len(sys.argv) < 2:
-        print('用法：python -I tests/export_dwg.py <dxf路径> [dwg输出路径]')
+        print('用法：python -I type3_export_dwg.py <dxf路径> [dwg输出路径]')
         return 2
     dxf = os.path.abspath(sys.argv[1])
     dwg = (os.path.abspath(sys.argv[2]) if len(sys.argv) > 2
