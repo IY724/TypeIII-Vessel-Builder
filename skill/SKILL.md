@@ -5,7 +5,28 @@ description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）�
 
 # Type-III Vessel Builder 交付（type3-vessel-cad）
 
-几何由 `type3_builder_kernel.py` 完成（三型瓶全金属一体瓶身：内胆、封头、折边渐变、瓶口同一闭合子午线回路，单个 Part `Vessel`）。本技能提供网页设计器（主入口）与无头 CLI（兜底），内部构造与 `type4-step-vessel-cad` 相同：同一份 `serve_form.py` / `form.html`（由 `skill_config.py` 接线）、同一份请求 JSON、同一预检、同一令牌门和同一 `delivery_result.json`。所有前端共用同一份几何与校验。
+Ⅲ型储氢瓶一体化金属瓶身（内胆、封头、折边渐变、瓶口同一闭合子午线回路，单个 Part `Vessel`）。几何由 `type3_builder_kernel.py` 完成；本技能提供网页设计器（主入口）与无头 CLI（兜底）。内部构造与 `type4-step-vessel-cad` 相同：同一份 `serve_form.py` / `form.html`（由 `skill_config.py` 接线）、同一份请求 JSON、同一预检、同一令牌门和同一 `delivery_result.json`。
+
+## 技能能做什么
+
+- 网页设计器：实时内联 SVG 子午面（真下标、改参数约 250 ms 形变过渡、点击标注定位输入框、封头示意/显示数值/放大图纸），在页面里提交并查看进度、日志、取消与结果。
+- 无头交付：`describe / precheck / cad / build`，一次生成 `<model>.cae`（Part `Vessel`）、`<model>_sketch.dxf`（真实 LINE/ARC/POLYLINE 双壁全剖面）、STEP（3D 旋转实体 / 2D 轴对称截面面模型）、可选 DWG、`preview.png`、`<model>_params.json`、`delivery_result.json`。
+- 校验：重开 CAE 核对 Part/体积面积/集合、Pappus 子午线对模型、STEP 回读、DXF 分层/闭合/圆弧采样。
+- 互斥输入：`overallLength↔neckStraightLength`、`neckFillet↔shoulderThickness` 两组开关，页面左侧勾选切换。
+
+## 面向其他用户：环境要求
+
+| 项目 | 是否必需 | 说明 |
+| --- | --- | --- |
+| Windows 10/11 + PowerShell | 必需 | probe / 启动脚本用 |
+| 系统 Python 3.8+ | 必需（页面与 CLI） | 标准库即可跑页面与预检；建议装 Pillow（`pip install pillow`）出 `preview.png`，`pip install pywin32` 供 DWG |
+| Abaqus/CAE | 可选 | 只有 CAE/STEP 需要（本机在 2025 验证；其他版本未验证）。没有时页面自动禁用 CAE/STEP，只能出 DXF（及 DWG） |
+| AutoCAD + pywin32 | 可选 | 只有 DWG 需要；没有时页面禁用 DWG，CLI 记 `PARTIAL` |
+| 浏览器 | 可选 | 页面只监听 `127.0.0.1`；Edge 可用时用应用窗口打开 |
+
+**技能自带交付引擎**：`<skill目录>\engine\` 内已包含 `type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`export_dwg.py` 和三张封头示意图。**不需要克隆仓库、不需要安装 Abaqus 插件**即可运行。若已安装 GUI 插件且想用插件目录，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
+
+可选环境变量（probe 与服务都会读）：`TYPE3_ENTRY`（引擎目录）、`TYPE3_ABAQUS` 或 `ABAQUS_BAT`（`abaqus.bat` 路径）、`TYPE3_PYTHON`（Python 路径）。
 
 ## 环境探测（只跑一次）
 
@@ -15,22 +36,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\probe.ps1"
 
 输出一行 JSON：
 
-- `entry`：含 `type3_delivery.py` 的插件目录（`$entryRoot`）。为空就停下，请用户提供绝对路径，不要猜。
-- `abaqus`：`abaqus.bat`；为空时页面只能出 DXF，CAE/STEP 会失败。
-- `python`：系统 Python（需要 Pillow 出预览；pywin32 供 DWG）。
-- `pillow`、`autocad`、`pywin32`、`edge`：无 Pillow 时实时剖面仍可用（内联 SVG），但 `preview.png` 不生成，不影响其他产物；无 AutoCAD/pywin32 时 DWG 不可用（页面会禁用该项）；`edge` 为 true 时用 Edge 应用窗口打开页面。
+- `entry`：含 `type3_delivery.py` 的目录（`$entryRoot`）。默认就是技能自带的 `engine`；正常不会为空。若为空：技能目录被复制/解压不完整，请补全 `engine` 目录，或设 `TYPE3_ENTRY` 指向插件/仓库目录，再不行请用户给出绝对路径，不要猜。
+- `abaqus`：`abaqus.bat`（自动从 PATH、环境变量、常见安装目录查找，多版本取较新者）。为空时页面自动禁用 CAE/STEP、默认只勾 DXF；需要 CAE/STEP 时请用户安装 Abaqus 或设 `TYPE3_ABAQUS`。
+- `python`：系统 Python 3.8+（自动从环境变量、PATH、py 启动器、常见安装目录查找）。为空时页面与 CLI 都无法运行，请用户安装 Python 3.8+（不要用 Abaqus 自带 Python 跑服务）。
+- `pillow`：false 时实时剖面（内联 SVG）仍正常，仅 `preview.png` 不生成；不影响其他产物。
+- `autocad`、`pywin32`：不同时为 true 时 DWG 不可用（页面禁用该项，CLI 记 `PARTIAL`）。
+- `edge`：true 时用 Edge 应用窗口打开页面（提交后能自动关闭）；否则用默认浏览器。
 
-**探测结果只供 agent 决策，不向用户汇报。**
+**探测结果只供 agent 决策，不向用户汇报**（除非用户问环境问题）。
+
+## 怎么用（对用户/agent 都适用）
+
+对 agent 直接说，例如：
+
+- “用 type3-vessel-cad 打开设计器，我要调壁厚和瓶口尺寸。”
+- “用 type3-vessel-cad 打开设计器，先填好 3D、等张力封头 α₀=8°、总长 1600。”
+- “用 type3-vessel-cad 按这些参数直接出 2D CAE+DXF+STEP：……”（完整参数 → 走 CLI）
+- “用 type3-vessel-cad 只出 DXF 草图。”
+
+agent 侧固定动作：跑 probe → 起 `serve_form.py` → 等 `<out>.url` 并用 Edge 应用窗口打开 → 一句话告知 → 等 `<out>.done` → 读 `<out>.result.json` 汇报。用户不需要知道端口、日志路径或探测结果。
 
 ## 主流程：可视化设计器（默认）
 
-1. 起页面服务（独立进程，`--port 0` 自动选端口；`--out` 每次用新文件名，防止读到旧提交）：
+1. 起页面服务（独立进程，`--port 0` 自动选端口；`--out` 每次用新文件名，防止读到旧提交）。`--entry` 省略即用技能自带 `engine`；`--abaqus`、`--python` 省略时自动探测；`probe` 的 `abaqus` 为空时不要传 `--abaqus`：
 
 ```powershell
-powershell -NoProfile -Command "Start-Process '<python>' -WindowStyle Hidden -ArgumentList '-I','<skill目录>\serve_form.py','--entry','<entryRoot>','--out','<cwd>\type3_request_<HHmmss>.json','--root','<默认输出目录>','--abaqus','<abaqus>','--python','<python>','--build','--port','0'"
+powershell -NoProfile -Command "Start-Process '<python>' -WindowStyle Hidden -ArgumentList '-I','<skill目录>\serve_form.py','--out','<cwd>\type3_request_<HHmmss>.json','--root','<默认输出目录>','--build','--port','0'"
 ```
 
-用户已在对话里给出部分参数时加 `--defaults '<JSON对象>'`（键为参数名，如 `{"barrelOuterDiameter":380,"linerThickness":7}`；也可给 `outputs` / `outputRoot`；给 `neckStraightLength` 或 `shoulderThickness` 会自动切到对应反算开关）。表单其余字段按默认值预填（D=373、t1=6、l1=1120、L=1520、k=1.2、tk=10、Lk=100、Di=44、Do=74、Rnf=28、Rp=0、Rb=5；2D 轴对称）。
+需要显式指定时再加：`'--entry','<entryRoot>','--abaqus','<abaqus>','--python','<python>'`。用户已在对话里给出部分参数时加 `--defaults '<JSON对象>'`（键为参数名，如 `{"barrelOuterDiameter":380,"linerThickness":7}`；也可给 `outputs` / `outputRoot`；给 `neckStraightLength` 或 `shoulderThickness` 会自动切到对应反算开关）。表单其余字段按默认值预填（D=373、t1=6、l1=1120、L=1520、k=1.2、tk=10、Lk=100、Di=44、Do=74、Rnf=28、Rp=0、Rb=5；2D 轴对称）。
 
 2. 等 `<out>.url` 出现，读 URL 并打开页面（`edge: true` 用应用窗口，提交后能自动关闭；否则默认浏览器）：
 
@@ -56,11 +90,13 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
    - 用户可在页面点「再改一版」继续迭代；此时页面新建交付目录、不覆盖旧目录。用户再询问时读最新的 `<out>.result.json`。
 6. 用户结束或关闭页面时：`POST <url>shutdown`（或结束该进程）收尾。30 分钟仍未收到 `<out>.done`：问用户是否继续。
 
-页面地址只绑定 `127.0.0.1`。服务由界面发起构建：仅 DXF/DWG 时走纯 Python `cad`（约 1 秒）；含 CAE/STEP 时在后台调用 `abaqus cae noGUI` 并显示进度/日志，可「取消构建」。实时剖面为内联 SVG（纯 Python 生成）：尺寸符号一律用真下标，改参数时几何约 250 ms 平滑形变过渡；点击图上标注符号会定位并聚焦左侧对应输入框；「显示数值」切换数值/纯符号，「封头示意」按当前封头类型切换，「放大图纸」全宽查看。左侧「由直颈长 L_n 反算总长」「由轴向肩厚 S 反算外圆角」两个开关互斥切换 L/L_n 与 R_nf/S，同时只发送被启用的那个。
+页面地址只绑定 `127.0.0.1`。服务由界面发起构建：仅 DXF/DWG 时走纯 Python `cad`（约 1 秒）；含 CAE/STEP 时在后台调用 `abaqus cae noGUI` 并显示进度/日志，可「取消构建」。未检测到 Abaqus 时页面自动禁用 CAE/STEP 并只勾 DXF；未检测到 AutoCAD 时禁用 DWG。
+
+实时剖面为内联 SVG（纯 Python 生成）：尺寸符号一律用真下标，改参数时几何约 250 ms 平滑形变过渡；点击图上标注符号会定位并聚焦左侧对应输入框；「显示数值」切换数值/纯符号，「封头示意」按当前封头类型切换，「放大图纸」全宽查看。左侧「由直颈长 L_n 反算总长」「由轴向肩厚 S 反算外圆角」两个开关互斥切换 L/L_n 与 R_nf/S，同时只发送被启用的那个。
 
 ## 兜底：对话式 / CLI
 
-用户直接给出完整参数、或浏览器/服务起不来时，agent 写请求 JSON 并走 CLI：
+用户直接给出完整参数、或浏览器/服务起不来时，agent 写请求 JSON 并走 CLI（`$entryRoot` 默认 `<skill目录>\engine`）：
 
 ```powershell
 # 预检（纯 Python，不启动 Abaqus）：输出状态、错误/警告、指标、reviewToken、预览 PNG/SVG
@@ -127,15 +163,30 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 校验项：`caeReopen`（重开 CAE：仅 Part `Vessel`、几何有效、3D 1 cell / 2D 1 face、体积或面积与建模一致、`SET_VESSEL` 存在）、`meridianVsModel`（Pappus 积分/截面面积对模型，≤5e-4）、`stepReadback`（导入全部 body，3D 体积/2D 面积偏差 ≤5e-3）、`dxfEntities`（分层、两环闭合、ARC 采样对内核圆弧 ≤1e-6 mm、EOF；`maxKernelJoinAdjustment_mm` 记录等张力孔口圆角端点吸附量，约 7.7e-4 mm，内核未改）。`status=OK` 且 `files` 齐全才算成功；`PARTIAL` 只出现在 DWG 未生成（DXF 保留）。
 
+## 常见问题（其他用户先看）
+
+- **probe 的 `entry` 为空**：技能目录不完整（缺 `engine`）；补全或设 `TYPE3_ENTRY` 指向含 `type3_delivery.py` 的目录。
+- **probe 的 `python` 为空**：安装 Python 3.8+（python.org，勾 Add to PATH），重开 PowerShell 再 probe；或设 `TYPE3_PYTHON`。不要用 WindowsApps 的 python 占位符。
+- **probe 的 `abaqus` 为空或版本不对**：确认 `abaqus.bat` 存在，设 `TYPE3_ABAQUS` 指向它；多版本机器 probe 取名称较新的安装，可在启动时显式 `--abaqus`。
+- **页面打不开**：看 `<out>.url` 是否生成、`serve_form.py` 进程是否还在；用返回的 URL 原样打开（只绑 127.0.0.1）；端口 0 会自动选空闲端口。
+- **页面里 CAE/STEP 是灰的**：没检测到 Abaqus；只用 DXF/DWG 可直接生成，或装好 Abaqus 后重启页面服务。DWG 灰同理（需 AutoCAD + pywin32）。
+- **没有 `preview.png`**：缺 Pillow（`pip install pillow`）；实时 SVG 与 DXF/CAE/STEP 不受影响。
+- **Abaqus 版本**：仅在 2025 实测；其他版本请先跑一个 `cad` 和一次小模型 `build` 验证；`.cae` 不能跨大版本打开，STEP/DXF 可以。
+- **Abaqus 构建失败/超时**：看 `<req>.delivery.log` 与 `delivery_result.json` 的 `error`；页面可「取消构建」（会结束 Abaqus 进程）；30 分钟超时问用户是否继续。
+- **中文路径/空格**：支持，命令里路径要加引号。
+- **构建成功但想改参数**：页面「再改一版」会新建目录；CLI 用 `paramsFile` 复用旧参数只改要动的键，每次生成都新建目录不覆盖。
+
 ## 失败与边界
 
 - 插件只生成金属瓶身几何：不含复合材料缠绕层，不含材料、截面、铺层、网格、载荷；不启动求解、不提取 ODB。
 - 几何硬错误（如 `t_k < t1`、`D_o ≤ D_i`、`r_pf` 过大、`α₀` 越界或等张力轨迹无法到达极孔）→ `status=ERROR`，不产生任何文件；警告（颈直段偏短、壁厚低于经验下限、`t_k/t1` 高于文献参考比较上限等）只提醒、不自动改参数。默认参数（D=373、t1=6、L=1520、k=1.2、t_k=10、R_nf=28）无警告，对应内核参考模型（金属体积 12.34 L，内容积 135.32 L）。
 - 2D 的 STEP 是轴对称截面面模型；3D 的 STEP 是旋转实体。DXF 始终全剖面。实时预览与 `preview.png` 共用同一套 SVG/Pillow 工程图排版（真下标、局部短引线、无交叉）。
-- 无 Abaqus 时含 CAE/STEP 的构建在页面/CLI 明确报错；无 AutoCAD/pywin32 时 DWG 记 `PARTIAL`；无 Pillow 时跳过 `preview.png`（实时 SVG 仍可用）。
+- 无 Abaqus 时页面自动禁用 CAE/STEP 并只勾 DXF，提交含 CAE/STEP 会被拒绝并提示；CLI 需用 `abaqus cae noGUI` 才能构建 CAE/STEP。无 AutoCAD/pywin32 时 DWG 记 `PARTIAL`；无 Pillow 时跳过 `preview.png`（实时 SVG 仍可用）。
 - Abaqus 2025 noGUI 注意：`abaqusConstants` 必须显式导入；脚本用绝对 `noGUI=<path>` 并从 argv 定位目录；Abaqus 会注入 `-cae/-noGUI/-tmpdir/-lmlog` 参数，CLI 已忽略；脚本 stdout 不回到终端，进度以 `<req>.delivery.log` 为准。
 - 不修改母库/内核/GUI 行为；本技能只调用插件接口。旧版 `type3_delivery.py --request ... --plan` 已由 `precheck/cad/build` 取代；旧请求键与旧参数记录兼容。
 
 ## 技能目录内容
 
-`SKILL.md`、`probe.ps1`、`serve_form.py`、`form.html`（与 type4-step-vessel-cad 同一份文件）、`skill_config.py`（type3 接线）、`examples\request_default.json`、`examples\preview_default.png`。插件侧文件在 `$entryRoot`：`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`export_dwg.py` 及原有内核/插件/示意图文件。
+`SKILL.md`、`probe.ps1`、`serve_form.py`、`form.html`（与 type4-step-vessel-cad 逐字节同一份）、`skill_config.py`（type3 接线）、`sync_engine.ps1`（维护者同步引擎副本用）、`engine\`（内置交付引擎与示意图）、`examples\request_default.json`、`examples\preview_default.png`。
+
+`engine\` 是仓库 `TypeIII-Vessel-Builder` 根目录模块的同步副本；改仓库后运行 `sync_engine.ps1 -RepoDir <仓库目录>` 更新并核对哈希。普通用户无需关心同步。

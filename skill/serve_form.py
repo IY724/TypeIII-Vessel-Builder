@@ -27,6 +27,7 @@ import importlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -57,6 +58,39 @@ def _autocad_available():
     return True
 
 
+
+
+def _candidate_abaqus():
+    """Best-effort Abaqus command lookup for machines with a non-default install."""
+    for env_key in ('VESSEL_ABAQUS', 'ABAQUS_BAT'):
+        value = os.environ.get(env_key)
+        if value and os.path.isfile(value):
+            return value
+    for name in ('abaqus.bat', 'abaqus'):
+        found = shutil.which(name)
+        if found and os.path.isfile(found):
+            return found
+    roots = [r'C:\SIMULIA', r'C:\Program Files\SIMULIA',
+             r'C:\Program Files\Dassault Systemes\SIMULIA',
+             r'C:\Program Files (x86)\SIMULIA']
+    for drive in ('C:', 'D:', 'E:', 'F:', 'G:'):
+        base = drive + os.sep
+        try:
+            names = os.listdir(base)
+        except OSError:
+            continue
+        for name in names:
+            upper = name.upper()
+            if upper.startswith('ABAQUS') or upper.startswith('SIMULIA'):
+                roots.append(os.path.join(base, name))
+    for root in roots:
+        for rel in (('Commands', 'abaqus.bat'), ('commands', 'abaqus.bat')):
+            candidate = os.path.join(root, *rel)
+            if os.path.isfile(candidate):
+                return candidate
+    return ''
+
+
 def _atomic_write(path, text):
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
@@ -67,7 +101,11 @@ def _atomic_write(path, text):
 class App(object):
     def __init__(self, args):
         self.args = args
-        self.entry = os.path.abspath(args.entry)
+        entry = args.entry or os.path.join(HERE, 'engine')
+        self.entry = os.path.abspath(entry)
+        if not os.path.isfile(os.path.join(self.entry, SKILL['delivery_file'])):
+            raise SystemExit('entry directory does not contain %s: %s' % (
+                SKILL['delivery_file'], self.entry))
         if self.entry not in sys.path:
             sys.path.insert(0, self.entry)
         self.I = importlib.import_module(SKILL['inputs'])
@@ -78,9 +116,9 @@ class App(object):
         self.out_path = os.path.abspath(args.out)
         self.out_dir = os.path.dirname(self.out_path)
         self.python = args.python or sys.executable
-        self.abaqus = args.abaqus
+        self.abaqus = '' if getattr(args, 'no_abaqus', False) else (args.abaqus or _candidate_abaqus())
         self.has_abaqus = bool(self.abaqus and os.path.isfile(self.abaqus))
-        self.has_dwg = _autocad_available()
+        self.has_dwg = False if getattr(args, 'no_dwg', False) else _autocad_available()
         self.build = bool(args.build)
         self.exit_on_submit = bool(args.exit_on_submit)
         self.idle = float(args.idle_minutes or 30.0)
@@ -124,6 +162,19 @@ class App(object):
                 print('warning: --defaults is not valid JSON; ignored', file=sys.stderr)
         self.root_override = getattr(self, 'root_override', None)
         self.outputs_override = getattr(self, 'outputs_override', None)
+        if self.outputs_override:
+            defaults['outputs'] = list(self.outputs_override)
+        else:
+            outs = list(spec['outputs']['defaults'])
+            if not self.has_abaqus:
+                outs = [o for o in outs if o not in ('cae', 'step')]
+            if not self.has_dwg:
+                outs = [o for o in outs if o != 'dwg']
+            defaults['outputs'] = outs
+        if not self.has_abaqus:
+            defaults['outputs'] = [o for o in defaults['outputs'] if o not in ('cae', 'step')]
+        if not self.has_dwg:
+            defaults['outputs'] = [o for o in defaults['outputs'] if o != 'dwg']
         self.cfg = {
             'spec': spec,
             'defaults': defaults,
@@ -194,6 +245,9 @@ class App(object):
         outputs = doc.get('outputs')
         if not isinstance(outputs, list) or not outputs:
             raise ValueError('outputs 至少勾选一项产物')
+        wants_abaqus = any(str(o).lower() in ('cae', 'step', 'stp') for o in outputs)
+        if wants_abaqus and not self.has_abaqus:
+            raise ValueError('未检测到 Abaqus/CAE（abaqus.bat）；请只选 DXF/DWG，或安装 Abaqus 后重启页面服务')
         with self.lock:
             if self.state == 'building':
                 raise ValueError('正在构建中，不能重复提交')
@@ -267,7 +321,7 @@ class App(object):
                        '--python', self.python]
             else:
                 if not self.has_abaqus:
-                    raise RuntimeError('Abaqus command is not available (pass --abaqus <abaqus.bat>)')
+                    raise RuntimeError('未检测到 Abaqus/CAE（abaqus.bat）；请安装 Abaqus 或传 --abaqus <abaqus.bat>')
                 token_args = []
                 if ev['requiresConfirmation']:
                     token_args = ['--accept-warnings=' + ev['reviewToken']]
@@ -520,12 +574,15 @@ def build_handler(app):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--entry', required=True, help='directory holding the skill delivery entry and its modules')
+    ap.add_argument('--entry', default='',
+                    help='directory holding the skill delivery entry; defaults to <skill>/engine')
     ap.add_argument('--out', required=True, help='absolute path of the request JSON to write')
     ap.add_argument('--root', default='', help='default outputRoot shown in the form')
     ap.add_argument('--defaults', default='', help='JSON object overriding initial values')
-    ap.add_argument('--abaqus', default='', help='abaqus.bat for CAE/STEP builds')
-    ap.add_argument('--python', default='', help='system Python with Pillow / pywin32')
+    ap.add_argument('--abaqus', default='', help='abaqus.bat for CAE/STEP builds (auto-detected when omitted)')
+    ap.add_argument('--no-abaqus', action='store_true', help='pretend Abaqus is absent (DXF/DWG only)')
+    ap.add_argument('--no-dwg', action='store_true', help='pretend AutoCAD is absent (no DWG)')
+    ap.add_argument('--python', default='', help='system Python with Pillow / pywin32 (default: this interpreter)')
     ap.add_argument('--build', action='store_true', help='run the delivery after submit')
     ap.add_argument('--exit-on-submit', action='store_true',
                     help='form-only mode: exit right after writing the request')

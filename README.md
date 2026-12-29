@@ -83,7 +83,7 @@
 
 配套 Skill `type3-vessel-cad`（本仓库 `skill/` 目录，本机 skills-hub 已安装）与 `type4-step-vessel-cad` 内部构造一致：同一份 `serve_form.py` / `form.html`（`skill_config.py` 接线），同一套请求 JSON、预检、警告确认与 `delivery_result.json`。
 
-1. 将 `skill/` 目录复制或链接到 Agent 的 skills 目录（本机为 `C:\Users\Administrator\skills-hub\type3-vessel-cad`）。
+1. 将 `skill/` 目录复制或链接到 Agent 的 skills 目录（本机为 `C:\Users\Administrator\skills-hub\type3-vessel-cad`）。目录内自带 `engine\`（`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`export_dwg.py` 与示意图的同步副本），**无需克隆仓库或安装 Abaqus 插件即可运行**；`probe.ps1` 自动查找 Abaqus 与 Python 3.8+，也可用环境变量 `TYPE3_ENTRY` / `TYPE3_ABAQUS` / `TYPE3_PYTHON` 指定。
 2. 对 Agent 说“用 type3-vessel-cad 打开设计器，做一个三型储氢瓶”（或直接给尺寸）——Agent 探测环境、起本地服务并打开页面。
 3. 页面里改参数即可实时看剖面（内联 SVG 形变过渡、真下标标注），点“生成模型”后后台执行 Abaqus 建模与 CAD 导出，页面显示进度/日志与结果校验。
 4. 交付：`.cae`、3D `<model>_vessel.stp` / 2D `<model>_vessel_section.stp`、`<model>_sketch.dxf`（真实 LINE/ARC/POLYLINE + 尺寸/引线/参数表）、`preview.png`、`<model>_params.json`、可选 DWG、`delivery_result.json`。也可由 Agent 直接写请求 JSON 走 CLI：`type3_delivery.py describe|precheck|cad|build`。
@@ -91,3 +91,4 @@
 Skill 表单默认值取内核默认（D=373、t1=6、l1=1120、L=1520、k=1.2、tk=10、Lk=100、Di=44、Do=74、Rnf=28、Rp=0、Rb=5；默认 2D 轴对称），并提供“由直颈长 Ln 反算总长 / 由轴向肩厚 S 反算外圆角”两个互斥开关。旧版请求键（顶层 `modelDim` / `angle`）与旧参数记录仍兼容。
 
 ![Skill 网页设计器](manual/img/form_preview.png)
+其他用户注意：只需 Windows + PowerShell + 系统 Python 3.8+（建议 `pip install pillow` 出 `preview.png`，`pip install pywin32` 配合 AutoCAD 出 DWG）。Abaqus/CAE 仅 CAE/STEP 需要，未检测到时页面自动禁用 CAE/STEP、只出 DXF（及 DWG）；无 Pillow 时实时剖面与其余产物不受影响；无 AutoCAD/pywin32 时 DWG 记 `PARTIAL`。

@@ -362,8 +362,9 @@ function buildForm() {
   // outputs
   var outs = '';
   SPEC.outputs.options.forEach(function (key) {
-    var disabled = (key === 'dwg' && !CFG.hasDwg) ? ' disabled' : '';
-    var title = key === 'dwg' && !CFG.hasDwg ? ' title="未检测到本机 AutoCAD"' : '';
+    var needAbq = (key === 'cae' || key === 'step');
+    var disabled = ((needAbq && !CFG.hasAbaqus) || (key === 'dwg' && !CFG.hasDwg)) ? ' disabled' : '';
+    var title = (needAbq && !CFG.hasAbaqus) ? ' title="未检测到 Abaqus/CAE（abaqus.bat）"' : (key === 'dwg' && !CFG.hasDwg ? ' title="未检测到本机 AutoCAD"' : '');
     var label = SPEC.outputs.labels[key] || key;
     outs += '<label class="check"' + title + '><input type="checkbox" data-out="' + key + '"' + disabled + '> ' + esc(label) + '</label>';
   });
@@ -675,7 +676,9 @@ function lockForm(disabled) {
   document.querySelectorAll('#f input, #f button').forEach(function (el) { el.disabled = disabled; });
   if (!disabled) {
     document.querySelectorAll('#f input[data-out]').forEach(function (el) {
-      if (el.getAttribute('data-out') === 'dwg' && !CFG.hasDwg) el.disabled = true;
+      var key = el.getAttribute('data-out');
+      if ((key === 'cae' || key === 'step') && !CFG.hasAbaqus) el.disabled = true;
+      if (key === 'dwg' && !CFG.hasDwg) el.disabled = true;
     });
   }
 }
@@ -966,6 +969,10 @@ function init() {
   $('appSub').textContent = SPEC.subtitle || '';
   $('appSub').style.display = SPEC.subtitle ? '' : 'none';
   buildForm();
+  if (!CFG.hasAbaqus) {
+    var gh = document.querySelector('.ghint[data-hint=outputs]');
+    if (gh) gh.textContent += ' 未检测到 Abaqus/CAE：已禁用 CAE/STEP，仅可生成 DXF（及 DWG）。';
+  }
   applyDefaults(Object.assign({}, DEFAULTS, { outputRoot: CFG.outputRoot || '', outputs: CFG.outputs || null }));
   syncUI();
   initTabs();
