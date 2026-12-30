@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ============================================================================
 #  Type-III Vessel Builder
-#  created by IY,China University of Petroleum (East China)
+#  created by IY
 # SPDX-License-Identifier: MIT
 # ============================================================================
 
@@ -35,7 +35,7 @@ try:
     import type3_builder_db
     toolset = getAFXApp().getAFXMainWindow().getPluginToolset()
     _form = type3_builder_db.Type3BuilderForm(toolset)
-    # created by IY,China University of Petroleum (East China)
+    # created by IY
     toolset.registerGuiMenuButton(
         buttonText='Type-III Vessel Builder',
         object=_form,
@@ -44,7 +44,7 @@ try:
         kernelInitString='import type3_builder_kernel',
         applicableModules=ALL,
         version='1.0',
-        author='IY, China University of Petroleum (East China)',
+        author='IY',
         description='Parameterized Type-III vessel geometry: 2D axisymmetric '
                     '(default) or 3D solid with custom sector angle; integral '
                     'metal body (liner + boss unified), ellipsoidal and isotensoid heads, '

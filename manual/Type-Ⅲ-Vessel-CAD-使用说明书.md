@@ -80,5 +80,5 @@
 
 ---
 
-> created by IY, China University of Petroleum (East China)
+> created by IY
 > [MIT License](../LICENSE)

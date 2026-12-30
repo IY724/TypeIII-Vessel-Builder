@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ============================================================================
 #  Type-III Vessel Builder
-#  created by IY,China University of Petroleum (East China)
+#  created by IY
 # SPDX-License-Identifier: MIT
 # ============================================================================
 
@@ -19,7 +19,7 @@ from type3_preview import field_defaults, render_preview
 
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-TYPE3_AUTHOR_CREDIT = '(created by IY, China University of Petroleum (East China))'
+TYPE3_AUTHOR_CREDIT = '(created by IY)'
 TYPE3_WINDOW_TITLE = 'Type-III Vessel Builder V1.0 ' + TYPE3_AUTHOR_CREDIT
 MODEL_NAME = {'2D': 'TypeIII_Vessel_Axi', '3D': 'TypeIII_Vessel'}
 HEAD_LABELS = {'semiellipsoidal': 'Ellipsoidal',

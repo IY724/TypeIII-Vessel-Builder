@@ -1,7 +1,5 @@
 # Type-III Vessel Builder · Ⅲ 型储氢瓶一体式金属内胆
 
-**[下载 Abaqus 插件](https://github.com/IY724/TypeIII-Vessel-Builder/releases/latest/download/type3_vessel_builder.zip)　·　[下载 Agent Skill](https://github.com/IY724/TypeIII-Vessel-Builder/releases/latest/download/type3-vessel-cad.zip)　·　[Releases](https://github.com/IY724/TypeIII-Vessel-Builder/releases)　·　[MIT](LICENSE)**
-
 在 Abaqus/CAE 中将筒身、折边、封头和瓶口建成一个连续的金属内胆。支持二维轴对称截面、三维扇区和 360° 整瓶。
 
 ## 在 Abaqus/CAE 中建模
@@ -57,4 +55,4 @@ https://github.com/IY724/TypeIII-Vessel-Builder/releases/latest/download/type3-v
 
 ---
 
-IY · 中国石油大学（华东） · [Z25150070@s.upc.edu.cn](mailto:Z25150070@s.upc.edu.cn) · [Ⅳ 型瓶插件](https://github.com/IY724/TypeIV-Vessel-Builder)
+IY · [Z25150070@s.upc.edu.cn](mailto:Z25150070@s.upc.edu.cn) · [Ⅳ 型瓶插件](https://github.com/IY724/TypeIV-Vessel-Builder)

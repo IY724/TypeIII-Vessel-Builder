@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ============================================================================
 #  Type-III Vessel Builder
-#  created by IY,China University of Petroleum (East China)
+#  created by IY
 # SPDX-License-Identifier: MIT
 # ============================================================================
 
