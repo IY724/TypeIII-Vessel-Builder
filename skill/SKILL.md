@@ -1,11 +1,14 @@
 ---
 name: type3-vessel-cad
+license: MIT
 description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）设计器与无头交付：在本地网页里实时预览真实子午面，一次生成 Abaqus CAE、真实圆弧 DXF 草图、STEP 与可选 DWG，并带预检、警告确认与回读校验；也可由 agent 直接写请求 JSON 走 CLI。
 ---
 
 # Type-III Vessel Builder 交付（type3-vessel-cad）
 
 Ⅲ型储氢瓶一体化金属瓶身（内胆、封头、折边渐变、瓶口同一闭合子午线回路，单个 Part `Vessel`）。几何由 `type3_builder_kernel.py` 完成；本技能提供网页设计器（主入口）与无头 CLI（兜底）。内部构造与 `type4-step-vessel-cad` 相同：同一份 `serve_form.py` / `form.html`（由 `skill_config.py` 接线）、同一份请求 JSON、同一预检、同一令牌门和同一 `delivery_result.json`。
+
+**按用户的操作方式选择入口。** 用户要自己在 Abaqus 里做，使用 Plug-ins 菜单中的 `Type-III Vessel Builder`，在当前会话点 Apply 或 OK 建模，保存 CAE 由用户控制。用户让 Agent 操作时，参数齐全直接走 CLI，想边调边看就打开本地设计器。这两种 Agent 方式都可直接使用技能自带的 `plugin` 目录，无需另装 GUI 插件或打开当前 CAE 数据库。
 
 ## 技能能做什么
 
@@ -25,7 +28,7 @@ description: Ⅲ型储氢瓶一体化金属瓶身（Type-III Vessel Builder）�
 | AutoCAD + pywin32 | 可选 | 只有 DWG 需要；没有时页面禁用 DWG，CLI 记 `PARTIAL` |
 | 浏览器 | 可选 | 页面只监听 `127.0.0.1`；Edge 可用时用应用窗口打开 |
 
-**技能自带完整 Abaqus 插件包**：`<skill目录>\plugin\` 与仓库根目录同源，既是无头交付引擎（`type3_delivery.py`、`type3_cad.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`type3_export_dwg.py`、示意图），也是 Abaqus/CAE 的 GUI 插件（`type3_plugin.py` 菜单入口 + `type3_builder_db.py` 对话框 + `type3_preview.py` 预览）。**不需要克隆仓库即可运行**；要把 GUI 插件装进 Abaqus 见下一节。若已安装的插件目录要用作引擎，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
+**技能自带完整 Abaqus 插件包**：`<skill目录>\plugin\` 与仓库的 type3_vessel_builder 目录同源，既是无头交付引擎（`type3_delivery.py`、`type3_cad.py`、`type3_drafting.py`、`type3_inputs.py`、`type3_builder_kernel.py`、`type3_export_dwg.py`、示意图），也是 Abaqus/CAE 的 GUI 插件（`type3_plugin.py` 菜单入口 + `type3_builder_db.py` 对话框 + `type3_preview.py` 预览）。**不需要克隆仓库即可运行**；要把 GUI 插件装进 Abaqus 见下一节。若已安装的插件目录要用作引擎，设环境变量 `TYPE3_ENTRY` 指向它即可（`probe` 会优先采用）。
 
 可选环境变量（probe 与服务都会读）：`TYPE3_ENTRY`（引擎目录）、`TYPE3_ABAQUS` 或 `ABAQUS_BAT`（`abaqus.bat` 路径）、`TYPE3_PYTHON`（Python 路径）。
 
@@ -60,7 +63,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\probe.ps1"
 
 输出一行 JSON：
 
-- `entry`：含 `type3_delivery.py` 的目录（`$entryRoot`）。默认就是技能自带的 `plugin`；正常不会为空。若为空：技能目录被复制/解压不完整，请补全 `plugin` 目录，或设 `TYPE3_ENTRY` 指向插件/仓库目录，再不行请用户给出绝对路径，不要猜。
+- `entry`：含 `type3_delivery.py` 的目录（`$entryRoot`）。默认就是技能自带的 `plugin`；正常不会为空。若为空：技能目录被复制/解压不完整，请补全 `plugin` 目录，或设 `TYPE3_ENTRY` 指向插件目录，再不行请用户给出绝对路径，不要猜。
 - `abaqus`：`abaqus.bat`（自动从 PATH、环境变量、常见安装目录查找，多版本取较新者）。为空时页面自动禁用 CAE/STEP、默认只勾 DXF；需要 CAE/STEP 时请用户安装 Abaqus 或设 `TYPE3_ABAQUS`。
 - `python`：系统 Python 3.8+（自动从环境变量、PATH、py 启动器、常见安装目录查找）。为空时页面与 CLI 都无法运行，请用户安装 Python 3.8+（不要用 Abaqus 自带 Python 跑服务）。
 - `pillow`：false 时实时剖面（内联 SVG）仍正常，仅 `preview.png` 不生成；不影响其他产物。
@@ -80,17 +83,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill目录>\probe.ps1"
 - “用 type3-vessel-cad 只出 DXF 草图。”
 - “把 type3-vessel-cad 的插件装到 Abaqus”（或“装到 Abaqus 2025”“看看插件装了没”）
 
-agent 侧固定动作：跑 probe → 起 `serve_form.py` → 等 `<out>.url` 并用 Edge 应用窗口打开 → 一句话告知 → 等 `<out>.done` → 读 `<out>.result.json` 汇报。用户不需要知道端口、日志路径或探测结果。
+网页设计器模式下的 Agent 操作：跑 probe → 起 `serve_form.py` → 等 `<out>.url` 并用 Edge 应用窗口打开 → 一句话告知 → 等 `<out>.done` → 读 `<out>.result.json` 汇报。用户不需要知道端口、日志路径或探测结果。
 
 ## 主流程：可视化设计器（默认）
 
-1. 起页面服务（独立进程，`--port 0` 自动选端口；`--out` 每次用新文件名，防止读到旧提交）。`--entry` 省略即用技能自带 `plugin`；`--abaqus`、`--python` 省略时自动探测；`probe` 的 `abaqus` 为空时不要传 `--abaqus`：
+1. 在 PowerShell 中执行以下启动段。已运行过探测时直接复用 `$probe`，跳过重复调用。把用户给出的预填字段写入 `$presets` 顶层，例如 `modelDim = '3D'`、`sectorAngle = 10`、`outputs = @('dxf')`。字段名同请求的 `params`。给出 `neckStraightLength` 或 `shoulderThickness` 会切换至相应反算模式。使用独立 UTF-8 文件传值，避免 Windows 启动参数中的引号、空格或中文路径导致预填丢失。程序仍支持直接传 `--defaults` JSON。
 
 ```powershell
-powershell -NoProfile -Command "Start-Process '<python>' -WindowStyle Hidden -ArgumentList '-I','<skill目录>\serve_form.py','--out','<cwd>\type3_request_<HHmmss>.json','--root','<默认输出目录>','--build','--port','0'"
+$skill = '<skill目录>'
+$work = '<已存在的独立工作目录>'
+$presets = @{ outputRoot = '<默认输出目录>' }
+$probe = & "$skill\probe.ps1" | ConvertFrom-Json
+if (-not $probe.python -or -not $probe.entry) { throw '请检查 Python 和技能自带的 plugin 目录' }
+$out = Join-Path $work ('vessel_' + [guid]::NewGuid().ToString('N') + '.json')
+$presets | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$out.defaults.json" -Encoding UTF8
+$argv = @('-I', "$skill\serve_form.py", '--out', $out, '--build', '--port', '0',
+          '--entry', $probe.entry, '--python', $probe.python, '--defaults-file', "$out.defaults.json")
+if ($probe.abaqus) { $argv += @('--abaqus', $probe.abaqus) } else { $argv += '--no-abaqus' }
+$quoted = ($argv | ForEach-Object { '"' + $_ + '"' }) -join ' '
+$service = Start-Process -FilePath $probe.python -ArgumentList $quoted -WorkingDirectory $work -WindowStyle Hidden -PassThru -RedirectStandardError "$out.stderr.log"
+$until = (Get-Date).AddSeconds(30)
+while (-not (Test-Path -LiteralPath "$out.url")) {
+    if ($service.HasExited -or (Get-Date) -ge $until) { throw "设计器未启动，请查看 $out.stderr.log" }
+    Start-Sleep -Milliseconds 200
+}
+$url = (Get-Content -LiteralPath "$out.url" -Raw -Encoding UTF8).Trim()
+$url
 ```
-
-需要显式指定时再加：`'--entry','<entryRoot>','--abaqus','<abaqus>','--python','<python>'`。用户已在对话里给出部分参数时加 `--defaults '<JSON对象>'`（键为参数名，如 `{"barrelOuterDiameter":380,"linerThickness":7}`；也可给 `outputs` / `outputRoot`；给 `neckStraightLength` 或 `shoulderThickness` 会自动切到对应反算开关）。表单其余字段按默认值预填（D=373、t1=6、l1=1120、L=1520、k=1.2、tk=10、Lk=100、Di=44、Do=74、Rnf=28、Rp=0、Rb=5；2D 轴对称）。
 
 2. 等 `<out>.url` 出现，读 URL 并打开页面（`edge: true` 用应用窗口，提交后能自动关闭；否则默认浏览器）：
 
@@ -108,12 +127,12 @@ while (-not (Test-Path -LiteralPath '<out>.done')) {
     if ((Get-Date) -gt $deadline) { Write-Output 'TIMEOUT'; exit 2 }
     Start-Sleep -Milliseconds 500
 }
-Get-Content -LiteralPath '<out>.result.json' -Raw
+Get-Content -LiteralPath '<out>.result.json' -Raw -Encoding UTF8
 ```
 
 5. `<out>.done` 出现后读 `<out>.result.json`，在对话里简报：
    - 状态（`OK` / `PARTIAL` / `FAIL`）、交付目录绝对路径、文件列表（名称与字节数）、校验结果（每项通过/失败）、警告与 `skipped`（如 DWG 未生成原因）。`FAIL` 时附错误与日志尾。
-   - 用户可在页面点「再改一版」继续迭代；此时页面新建交付目录、不覆盖旧目录。用户再询问时读最新的 `<out>.result.json`。
+   - 用户点「再改一版」后，服务会移走旧的完成标记和回执，保留上一版交付目录。须等新的 `<out>.done` 再读当前 `<out>.result.json`。用户确认警告的记录只适用于当次预检参数，改参后需重新确认。
 6. 用户结束或关闭页面时：`POST <url>shutdown`（或结束该进程）收尾。30 分钟仍未收到 `<out>.done`：问用户是否继续。
 
 页面地址只绑定 `127.0.0.1`。服务由界面发起构建：仅 DXF/DWG 时走纯 Python `cad`（约 1 秒）；含 CAE/STEP 时在后台调用 `abaqus cae noGUI` 并显示进度/日志，可「取消构建」。未检测到 Abaqus 时页面自动禁用 CAE/STEP 并只勾 DXF；未检测到 AutoCAD 时禁用 DWG。
@@ -182,7 +201,7 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 `<outputRoot>/<modelName>/`：
 - `<modelName>.cae`（单个 Part `Vessel`，集合 `SET_VESSEL`）
-- `<modelName>_sketch.dxf`（真实 LINE/ARC/POLYLINE 双壁全剖面草图，分层 `GEOM_VESSEL/CENTER/DIM/TABLE`，带尺寸、引线与参数表；镜像两端）
+- `<modelName>_sketch.dxf` 保留真实 LINE/ARC/POLYLINE 双壁全剖面，`GEOM_VESSEL` 层按 1:1 绘制。下方为标明比例的封头与瓶口详图，位于 `DETAIL_*` 层。重新建模时只选 `GEOM_VESSEL`。`CENTER`、`DIM`、`TABLE`、`TITLE`、`FRAME` 可单独控制。
 - 3D：`<modelName>_vessel.stp`（旋转实体，1 body）；2D：`<modelName>_vessel_section.stp`（轴对称截面面模型）
 - `<modelName>_params.json`、`preview.png`、可选 `<modelName>_sketch.dwg`
 - `delivery_result.json`：`status`、`outputDir`、`files{}`、`checks{}`、`warnings[]`、`skipped[]`、`params`、`derived`、`error` 等；`params` 是内核解析后的几何参数（含 `designInputs` 另列）
@@ -218,4 +237,4 @@ Get-Content -LiteralPath '<out>.result.json' -Raw
 
 `SKILL.md`、`probe.ps1`、`serve_form.py`、`form.html`（与 type4-step-vessel-cad 逐字节同一份）、`skill_config.py`（type3 接线）、`install_plugin.ps1`（安装 GUI 插件到 Abaqus）、`sync_plugin.ps1`（维护者同步插件包用）、`plugin\`（完整 Abaqus 插件包，同时是无头交付引擎）、`examples\request_default.json`、`examples\preview_default.png`。
 
-`plugin\` 是仓库 `TypeIII-Vessel-Builder` 根目录模块的同步副本（不含测试与日志）；改仓库后运行 `sync_plugin.ps1 -RepoDir <仓库目录>` 更新并核对哈希。普通用户无需关心同步。
+`plugin\` 是仓库 `TypeIII-Vessel-Builder` type3_vessel_builder 目录的同步副本（不含测试与日志）；改仓库后运行 `sync_plugin.ps1 -RepoDir <仓库\type3_vessel_builder>` 更新并核对哈希。普通用户无需关心同步。

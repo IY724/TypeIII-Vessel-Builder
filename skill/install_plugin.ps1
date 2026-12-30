@@ -19,6 +19,7 @@ $delivery = 'type3_delivery.py'
 $menu = 'Type-III Vessel Builder'
 $logName = 'type3_load.log'
 $runtime = @(
+    'LICENSE',
     'type3_plugin.py',
     'type3_builder_db.py',
     'type3_preview.py',
@@ -26,6 +27,7 @@ $runtime = @(
     'type3_inputs.py',
     'type3_delivery.py',
     'type3_cad.py',
+    'type3_drafting.py',
     'type3_export_dwg.py',
     'type3_schematic_hemispherical.png',
     'type3_schematic_semiellipsoidal.png',

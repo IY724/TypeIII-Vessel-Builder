@@ -14,7 +14,8 @@ import tempfile
 import time
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.join(ROOT, 'type3_vessel_builder')
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import type3_builder_kernel as K     # noqa: E402
@@ -186,6 +187,21 @@ def test_cad_module(tmp):
     ver = CAD.verify_dxf(dxf, profile)
     check('dxf: verify ok', ver['ok'], ver['issues'])
     c = ver['counts']
+    entities = CAD.read_dxf_entities(dxf)['entities']
+    h = max(float(profile['params']['overallLength']) / 128.,
+            (profile['params']['barrelRadius'] + profile['params']['knuckleThickness']) / 18.)
+    lines = [e for e in entities if e.get('layer') == 'DIM' and e['type'] == 'LINE']
+    labels = [e for e in entities if e.get('layer') == 'DIM' and e['type'] == 'TEXT']
+    check('dxf: projections inside drawing', all(abs(float(e['21']) - float(e['20'])) < 38*h
+                                                 for e in lines))
+    check('dxf: detail and main geometry on separate layers',
+          c['DETAIL_VESSEL']['ARC'] >= 2 and c['FRAME']['LINE'] >= 4)
+    check('dxf: closed profile loops', ver['closedLoops'] == 2 and ver['maxGap_mm'] < 1.e-6)
+    check('dxf: local annotations below section',
+          all(float(e['20']) < -h*8 for e in labels if e['1'].startswith(('Rbf', 'Rnf'))))
+    check('dxf: arrows, line style and legible text', all(tag in open(dxf, encoding='ascii').read()
+                                                        for tag in ('SOLID', 'arial.ttf', 'AXIS')))
+    check('dxf: aligned value table', c['TABLE']['TEXT'] >= 40 and c['TITLE']['TEXT'] >= 20)
     check('dxf: vessel entities', c['GEOM_VESSEL']['LINE'] == 20 and c['GEOM_VESSEL']['ARC'] == 8
           and c['GEOM_VESSEL']['POLYLINE'] == 8, c['GEOM_VESSEL'])
     check('dxf: centre + dims + table', c['CENTER']['LINE'] == 1 and c['DIM']['TEXT'] >= 12
@@ -262,14 +278,19 @@ def test_cli(tmp):
 
 
 def test_server(tmp):
-    serve = os.environ.get('TYPE3_SERVE_FORM') or r'C:\Users\Administrator\skills-hub\type3-vessel-cad\serve_form.py'
+    serve = os.environ.get('TYPE3_SERVE_FORM') or os.path.join(ROOT, 'skill', 'serve_form.py')
     if not os.path.isfile(serve):
         check('server: serve_form.py present', False, serve)
         return
     sdir = os.path.join(tmp, 'server')
     os.makedirs(sdir, exist_ok=True)
     out = os.path.join(sdir, 'req.json')
+    init = os.path.join(sdir, 'agent defaults.json')
+    with open(init, 'w', encoding='utf-8-sig') as fh:
+        json.dump({'modelName': 'AgentTry', 'modelDim': '3D', 'outputs': ['dxf'],
+                   'headType': 'hemispherical'}, fh)
     proc = subprocess.Popen([sys.executable, '-X', 'utf8', '-I', serve, '--entry', HERE,
+                             '--defaults-file', init,
                              '--out', out, '--root', os.path.join(sdir, 'out'),
                              '--python', sys.executable, '--build', '--port', '0'],
                             cwd=os.path.dirname(serve), stdout=subprocess.PIPE,
@@ -299,6 +320,11 @@ def test_server(tmp):
 
         html = get('/').decode('utf-8')
         check('server: form served', 'window.FORM_CFG' in html and '实时剖面' in html and len(html) > 20000)
+        cfg = json.JSONDecoder().raw_decode(html.split('window.FORM_CFG=', 1)[1])[0]
+        init = cfg['defaults']
+        check('server: agent presets preserved', init['outputs'] == ['dxf']
+              and init['modelName'] == 'AgentTry' and init['modelDim'] == '3D'
+              and init['ellipRatio'] == 1.0, init)
         params = default_params()
         pv = post('/preview', {'params': params, 'showValues': True})
         check('server: /preview', pv['status'] == 'OK' and len(pv.get('png') or '') > 20000
@@ -306,6 +332,15 @@ def test_server(tmp):
         warn_params = dict(params); warn_params['knuckleThickness'] = 12.0
         pvw = post('/preview', {'params': warn_params, 'showValues': False})
         check('server: /preview warning', pvw['status'] == 'WARNING' and pvw['token'])
+        for ack, token in ((False, pvw['token']), (True, 'stale')):
+            rejected = False
+            try:
+                post('/submit', {'outputs': ['dxf'], 'outputRoot': '.', 'acceptWarnings': ack,
+                                 'reviewToken': token, 'params': warn_params})
+            except urllib.error.HTTPError as err:
+                rejected = err.code == 400 and not json.loads(err.read().decode('utf-8'))['ok']
+            check('server: reject ' + ('stale warning token' if ack else 'missing confirmation'),
+                  rejected and not os.path.exists(out))
         sub = post('/submit', {'outputs': ['dxf'], 'outputRoot': '.', 'acceptWarnings': False,
                                'params': params})
         check('server: /submit accepted', sub.get('ok') and sub.get('mode') == 'build')
@@ -327,6 +362,20 @@ def test_server(tmp):
             check('server: latest preview', resp.read()[:8] == b'\x89PNG\r\n\x1a\n')
         rv = post('/revise', {})
         check('server: /revise', rv.get('ok') and json.loads(get('/status').decode('utf-8'))['state'] == 'design')
+        check('server: revision clears stale completion', not os.path.exists(out + '.done')
+              and not os.path.exists(out + '.result.json') and os.path.isdir(res['outputDir']))
+        sub = post('/submit', {'outputs': ['dxf'], 'outputRoot': '.', 'acceptWarnings': True,
+                               'reviewToken': pvw['token'], 'params': warn_params})
+        for _ in range(80):
+            time.sleep(0.25)
+            status = json.loads(get('/status').decode('utf-8'))
+            if status.get('state') == 'done':
+                break
+        revised = status.get('result') or {}
+        check('server: confirmed revision delivers a separate result',
+              sub['ok'] and revised.get('status') == 'OK' and revised.get('warnings')
+              and revised['outputDir'] != res['outputDir'] and os.path.isdir(res['outputDir'])
+              and os.path.isfile(out + '.done') and os.path.isfile(out + '.result.json'), revised.get('error'))
         post('/shutdown', {})
         try:
             proc.wait(timeout=15)
@@ -348,7 +397,10 @@ def main():
         test_cli(tmp)
         test_server(tmp)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        if os.environ.get('VESSEL_KEEP_TEST_OUTPUT'):
+            print('Test output: ' + tmp)
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
     failed = [name for name, ok, _ in RESULTS if not ok]
     print('-' * 60)
     print('TOTAL %d checks: %d passed, %d failed' % (len(RESULTS), len(RESULTS) - len(failed), len(failed)))

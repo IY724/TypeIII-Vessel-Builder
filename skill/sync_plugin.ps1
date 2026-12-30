@@ -1,11 +1,12 @@
 # Sync the bundled plugin package from the source repository (maintainers only).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File sync_plugin.ps1 [-RepoDir <path>]
-param([string]$RepoDir = 'F:\abaqus_temp\TypeIII-Vessel-Builder')
+param([string]$RepoDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'type3_vessel_builder'))
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $RepoDir -PathType Container)) { throw ('repo dir not found: ' + $RepoDir) }
 $plugin = Join-Path $PSScriptRoot 'plugin'
 if (-not (Test-Path -LiteralPath $plugin -PathType Container)) { New-Item -ItemType Directory -Path $plugin | Out-Null }
 $files = @(
+    'LICENSE',
     'type3_plugin.py',
     'type3_builder_db.py',
     'type3_preview.py',
@@ -13,6 +14,7 @@ $files = @(
     'type3_inputs.py',
     'type3_delivery.py',
     'type3_cad.py',
+    'type3_drafting.py',
     'type3_export_dwg.py',
     'type3_schematic_hemispherical.png',
     'type3_schematic_semiellipsoidal.png',

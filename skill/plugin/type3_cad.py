@@ -10,12 +10,15 @@ import io
 import math
 import os
 
+from type3_drafting import Sheet, scale_for, fmt, EXTRA_LAYERS
+
 GEOM_VESSEL = 'GEOM_VESSEL'
 CENTER = 'CENTER'
 DIM = 'DIM'
 TABLE = 'TABLE'
 
-LAYER_COLORS = ((GEOM_VESSEL, 30), (CENTER, 1), (DIM, 2), (TABLE, 3))
+LAYER_COLORS = ((GEOM_VESSEL, 30), (CENTER, 1), (DIM, 2), (TABLE, 3),
+                ('DETAIL_VESSEL', 30)) + EXTRA_LAYERS
 
 METAL_RGB = (192, 138, 46)
 METAL_FILL = (246, 232, 204)
@@ -157,23 +160,47 @@ class _DxfWriter(object):
     def text(self, layer, x, y, height, text, align='left'):
         self.ent.extend(('0', 'TEXT', '8', layer,
                          '10', self._n(x), '20', self._n(y), '30', '0.0',
-                         '40', self._n(height), '1', text))
+                         '40', self._n(height), '41', '0.91', '7', 'VSL', '1', text))
         if align != 'left':
             code = '1' if align == 'center' else '2'
             self.ent.extend(('72', code, '11', self._n(x), '21', self._n(y), '31', '0.0'))
 
     def dumps(self):
+        low_x, low_y, high_x, high_y = self.bounds
+        num, u = self._n, self.sheet_unit
         rows = ['0', 'SECTION', '2', 'HEADER',
                 '9', '$ACADVER', '1', 'AC1009',
+                '9', '$EXTMIN', '10', num(low_x), '20', num(low_y), '30', '0.',
+                '9', '$EXTMAX', '10', num(high_x), '20', num(high_y), '30', '0.',
+                '9', '$LIMMIN', '10', num(low_x), '20', num(low_y),
+                '9', '$LIMMAX', '10', num(high_x), '20', num(high_y),
                 '0', 'ENDSEC',
                 '0', 'SECTION', '2', 'TABLES',
-                '0', 'TABLE', '2', 'LTYPE', '70', '1',
+                '0', 'TABLE', '2', 'VPORT', '70', '1',
+                '0', 'VPORT', '2', '*ACTIVE', '70', '0', '10', '0.', '20', '0.',
+                '11', '1.', '21', '1.', '12', '0.', '22', num((low_y+high_y)/2),
+                '13', '0.', '23', '0.', '14', '1.', '24', '1.', '15', '10.', '25', '10.',
+                '16', '0.', '26', '0.', '36', '1.', '17', '0.', '27', '0.', '37', '0.',
+                '40', num(high_y-low_y), '41', num((high_x-low_x)/(high_y-low_y)),
+                '42', '50.', '43', '0.', '44', '0.', '50', '0.', '51', '0.',
+                '71', '0', '72', '1000', '73', '1', '74', '0', '75', '0', '76', '0',
+                '77', '0', '78', '0',
+                '0', 'ENDTAB',
+                '0', 'TABLE', '2', 'STYLE', '70', '1',
+                '0', 'STYLE', '2', 'VSL', '70', '0', '40', '0.', '41', '1.',
+                '50', '0.', '71', '0', '42', num(u), '3', 'arial.ttf', '4', '',
+                '0', 'ENDTAB',
+                '0', 'TABLE', '2', 'LTYPE', '70', '2',
                 '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line',
                 '72', '65', '73', '0', '40', '0.0',
+                '0', 'LTYPE', '2', 'AXIS', '70', '0', '3', 'Centre line',
+                '72', '65', '73', '4', '40', num(4.9*u),
+                '49', num(3.3*u), '49', num(-.55*u), '49', num(.5*u), '49', num(-.55*u),
                 '0', 'ENDTAB',
                 '0', 'TABLE', '2', 'LAYER', '70', str(len(LAYER_COLORS))]
         for name, color in LAYER_COLORS:
-            rows += ['0', 'LAYER', '2', name, '70', '0', '62', str(color), '6', 'CONTINUOUS']
+            style = 'AXIS' if name in (CENTER, 'DETAIL_AXIS') else 'CONTINUOUS'
+            rows += ['0', 'LAYER', '2', name, '70', '0', '62', str(color), '6', style]
         rows += ['0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES']
         rows += self.ent
         rows += ['0', 'ENDSEC', '0', 'EOF']
@@ -197,74 +224,74 @@ def _emit_segments(writer, segs, layer, sign):
 
 def _dxf_dimensions(w, profile, g):
     p, d = profile['params'], profile['derived']
-    head, factor, groups, values = _schedule(profile, g)
-    eq, pole, taper = d['y_eq'], d['poleFace'], d['knuckleEnd']
-    outer = p['barrelRadius'] + p['linerThickness']
-    crown = p['barrelRadius'] + p['knuckleThickness']
+    _, _, groups, _ = _schedule(profile, g)
+    radius, wall = p['barrelRadius'], p['linerThickness']
+    crown, outer = radius+p['knuckleThickness'], radius+wall
     neck, bore = d['neckOuterRadius'], p['boreRadius']
-    h = min(crown / 19, pole / 48, bore / 3)
-    w.line(CENTER, -pole - 3*h, 0, pole + 19*h, 0)
-
-    def label(key, x, y, align='left'):
-        name = 'alpha0' if key == 'α0' else key
-        suffix = ' deg' if values[key][1] == '°' else ''
-        w.text(DIM, x, y, h, '%s = %s%s' % (name, values[key][0], suffix), align)
-
-    def dim(key, a, b, offset, lo, hi, vertical=False):
-        def xy(u, v):
-            return (v, u) if vertical else (u, v)
-        w.line(DIM, *xy(a, offset), *xy(b, offset))
-        for u, edge in ((a, lo), (b, hi)):
-            if edge != offset and not (key == 'Lk' and u == a):
-                s = math.copysign(h, offset - edge)
-                w.line(DIM, *xy(u, edge + .2*s), *xy(u, offset + .6*s))
-            x, y = xy(u, offset)
-            w.line(DIM, x - .4*h, y - .4*h, x + .4*h, y + .4*h)
-        if vertical:
-            label(key, offset + h, .65*h if key != 'Do' else -1.8*h)
-        else:
-            label(key, (a + b) / 2, offset + .7*h, 'center')
-
-    def note(key, pt, dx, dy):
-        r, z = pt
-        x, y = z + dx*h, r + dy*h
-        s = math.copysign(h, dx)
-        w.line(DIM, z, r, x, y)
-        w.line(DIM, x, y, x + 1.5*s, y)
-        label(key, x + 2*s, y - .35*h, 'left' if dx > 0 else 'right')
-
-    dim('L', -pole, pole, -crown - 5*h, -bore, -bore)
-    dim('l1', -eq, eq, crown + 8*h, crown, crown)
-    dim('Lk', -eq, -taper, crown + 3*h, crown, outer)
-    dim('D', -outer, outer, 0, 0, 0, True)
-    dim('Di', -bore, bore, pole + 3*h, pole, pole, True)
-    dim('Do', -neck, neck, pole + 18*h, pole, pole, True)
-    note('t1', (p['barrelRadius'], -.5*taper), -3, -4)
+    eq, pole, taper = d['y_eq'], d['poleFace'], d['knuckleEnd']
+    sheet = Sheet(w, profile, crown, 'TYPE III   /   METAL LINER')
     dome = g['dome']['points']
-    r, z = dome[len(dome) // 2]
-    note(factor, (r, -z), -4, 3)
-    note('tk', (crown, eq), 3, 3)
-    note('Rnf', _arc_point(g['neck'], .5), 3, 8)
-    rim, wet = g['rim'], g['bore']
-    note('rpf', _arc_point(rim, .5) if rim['kind'] == 'arc' else rim['B'], 4, 4)
-    note('Rbf', _arc_point(wet, .5) if wet['kind'] == 'arc' else wet['A'], -4, -1.5)
+    sheet.main(p, neck-p['poleFillet'], diameter=True, dome=dome[len(dome)//2])
 
-    x, y = pole + 34*h, crown
-    mode = profile.get('modelDim') or p.get('modelDim') or '2D'
-    if mode == '3D':
-        mode += ' ' + _fmt(p['sectorAngle']) + ' deg'
-    w.text(TABLE, x, y, 1.25*h, 'TYPE III  /  ' + mode + '  /  ' + head.upper() + '  /  mm')
-    for _, rows in groups:
-        y -= h
-        w.line(TABLE, x, y, x + 52*h, y)
-        for row in rows:
-            key = row[0]
-            val, unit = values[key]
-            y -= 2*h
-            w.text(TABLE, x, y, h, key.replace('α', 'alpha'))
-            w.text(TABLE, x + 18*h, y, h, val, align='right')
-            if unit:
-                w.text(TABLE, x + 19*h, y, h, unit.replace('°', 'deg'))
+    # Show one end at a uniform scale; only GEOM_VESSEL is the true-size section.
+    scale = scale_for(min(35.7*sheet.u/crown, 51.*sheet.u/(pole-taper)))
+    f, y = scale/sheet.u, sheet.axis
+    x0 = -28. - .5*f*(pole-taper)
+    def tr(r, z):
+        return x0 + (z-taper)*f, y + r*f
+    cut = x0 - min(6.4, taper*f)
+    end = tr(0., pole)[0]
+    sheet.detail('A   /   HEAD AND NECK', scale, cut-2., end+12.)
+    sheet.project(g['end'], 'DETAIL_VESSEL', tr, scale, _dxf_arc)
+    for r in (radius, outer):
+        sheet.line('DETAIL_VESSEL', (cut, y+r*f), tr(r, eq if r == radius else taper))
+    sheet.line('DETAIL_VESSEL', (cut, y+radius*f), (cut, y+outer*f))
+    sheet.horizontal(tr(outer, taper), tr(crown, eq), y+crown*f+3.15,
+                     'Lk  '+fmt(p['knuckleLength']), -1 if (eq-taper)*f < 10 else 0)
+    top = tr(crown, eq)
+    sheet.leader(top, (top[0]+5.5, top[1]+2.7), 'tk  '+fmt(p['knuckleThickness']), 1)
+    anchor = tr(*_arc_point(g['neck'], .5))
+    sheet.leader(anchor, (anchor[0]+2.15, max(anchor[1]+5., y+neck*f+8.)),
+                 'Rnf  '+fmt(p['neckFillet']), 1)
+    wet = g['bore']
+    if wet['kind'] == 'arc':
+        a = tr(*_arc_point(wet, .5))
+        sheet.leader(a, (a[0]-6., max(y+1.8, a[1]-1.25)), 'Rbf  '+fmt(p['boreFillet']), -1)
+    rim = g['rim']
+    if rim['kind'] == 'arc' and p['poleFillet'] > 0:
+        a = tr(*_arc_point(rim, .5))
+        sheet.leader(a, (end+4., y+neck*f+3.), 'rpf  '+fmt(p['poleFillet']), 1)
+    # Straight length is between tangencies, not the overall shoulder length.
+    edge = pole-p['poleFillet']
+    length = d['outerNeckStraight']
+    if length > 0 and p['poleFillet'] == 0:
+        sheet.horizontal(tr(neck, edge-length), tr(neck, edge), y+neck*f+3.1,
+                         'Ln  '+fmt(length), 1)
+    # Half-section diameter convention: arrows on the measured contours,
+    # dimension stems past the centre line, numbers on opposite landings.
+    for key, r, dx, side in (('Di', bore, 3., -1), ('Do', neck, 9., 1)):
+        x, edge_y = end+dx, y+r*f
+        src = end-(p['poleFillet']*f if key == 'Do' else 0.)
+        sheet.line(DIM, (src+.35, edge_y), (x+.6, edge_y))
+        sheet.line(DIM, (x, edge_y), (x, y-3.1))
+        sheet.arrow((x, edge_y), (x, y-3.1))
+        sheet.line(DIM, (x, y-3.1), (x+side*1.4, y-3.1))
+        sheet.text(x+side*2., y-3.1, key+'  %%c'+fmt(2*r), 'right' if side < 0 else 'left')
+
+    names = {'L': 'Overall length', 'l1': 'Barrel length', 'D': 'Barrel OD',
+             't1': 'Barrel wall', 'k': 'Ellipsoid ratio', 'α0': 'Start angle',
+             'Hd': 'Head depth', 'tk': 'Head wall', 'Lk': 'Transition length',
+             'Di': 'Bore diameter', 'Do': 'Neck OD', 'Rnf': 'Neck fillet',
+             'rpf': 'End fillet', 'Rbf': 'Bore fillet', 'S': 'Shoulder depth',
+             'Ln': 'Straight neck', 'V': 'Capacity', 'L/D': 'Length / diameter'}
+    rows = []
+    for _, entries in groups:
+        for index, row in enumerate(entries):
+            code = row[0]
+            unit = row[3] if len(row) > 3 else 'mm'
+            rows.append((code.replace('α', 'alpha'), names[code], row[2],
+                         unit.replace('°', 'deg'), index == 0))
+    sheet.table(rows)
 
 
 def write_profile_dxf(path, profile):
@@ -364,7 +391,8 @@ def verify_dxf(path, profile):
     for layer, _ in LAYER_COLORS:
         kinds = [e['type'] for e in entities if e.get('layer') == layer]
         counts[layer] = {k: kinds.count(k) for k in ('LINE', 'ARC', 'POLYLINE', 'TEXT')}
-        if layer not in parsed['layers'] or 'LINE' not in kinds or (layer in (DIM, TABLE) and 'TEXT' not in kinds):
+        if (layer not in parsed['layers'] or (layer not in (TABLE, 'TITLE') and 'LINE' not in kinds)
+                or (layer in (DIM, TABLE, 'TITLE') and 'TEXT' not in kinds)):
             issues.append('missing layer or annotations: ' + layer)
     actual = [e for e in entities if e.get('layer') == GEOM_VESSEL]
     chain = g['chain']

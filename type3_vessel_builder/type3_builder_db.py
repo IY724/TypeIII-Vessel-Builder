@@ -2,9 +2,7 @@
 # ============================================================================
 #  Type-III Vessel Builder
 #  created by IY,China University of Petroleum (East China)
-#  禁止商用 / Non-commercial use only
-#  禁止商用：本软件仅供学习与研究使用，未经作者书面许可不得用于任何商业用途。
-#  Non-commercial use only. Unauthorized commercial use is prohibited.
+# SPDX-License-Identifier: MIT
 # ============================================================================
 
 """Abaqus/CAE dialog for Type-III liner geometry and its dimensioned preview."""
@@ -409,4 +407,3 @@ class Type3BuilderDialog(AFXDataDialog):
         self.preview.setIcon(icon)
         self._preview_icon = icon
         self.preview.update()
-

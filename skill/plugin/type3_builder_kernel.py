@@ -2,9 +2,7 @@
 # ============================================================================
 #  Type-III Vessel Builder
 #  created by IY,China University of Petroleum (East China)
-#  禁止商用 / Non-commercial use only
-#  禁止商用：本软件仅供学习与研究使用，未经作者书面许可不得用于任何商业用途。
-#  Non-commercial use only. Unauthorized commercial use is prohibited.
+# SPDX-License-Identifier: MIT
 # ============================================================================
 
 """Type-III 储氢气瓶几何生成内核（纯 Python，无 Abaqus 依赖；build_vessel 在 CAE 内调用）。

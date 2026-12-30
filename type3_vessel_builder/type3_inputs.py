@@ -131,7 +131,7 @@ SPEC = {
         'options': ['cae', 'dxf', 'step', 'dwg'],
         'defaults': list(DEFAULT_OUTPUTS),
         'labels': {'cae': 'Abaqus CAE 模型', 'dxf': 'CAD 草图 DXF',
-                   'step': 'STEP 实体', 'dwg': 'DWG（需本机 AutoCAD）'},
+                   'step': 'STEP 单文件', 'dwg': 'DWG（需本机 AutoCAD）'},
     },
     'assets': {'schematic': 'type3_schematic_'},
 }

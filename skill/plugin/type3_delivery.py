@@ -452,7 +452,7 @@ def _write_result(folder, result):
 
 def _python_candidates(explicit=None):
     seen = []
-    for cand in (explicit, os.environ.get('TYPE3_PYTHON'), r'E:\python\python.exe',
+    for cand in (explicit, os.environ.get('TYPE3_PYTHON'),
                  shutil.which('python'), shutil.which('python3')):
         if cand and os.path.isfile(cand) and os.path.normcase(cand) not in [
                 os.path.normcase(s) for s in seen]:
@@ -481,7 +481,7 @@ def convert_dwg(dxf_path, dwg_path, python_exe=None):
     if py is None:
         return False, 'no Python with pywin32 found for AutoCAD COM'
     try:
-        done = subprocess.run([py, '-I', helper, dxf_path, dwg_path],
+        done = subprocess.run([py, '-I', '-X', 'utf8', helper, dxf_path, dwg_path],
                               capture_output=True, text=True, timeout=600,
                               encoding='utf-8', errors='replace')
     except Exception as exc:
@@ -542,7 +542,7 @@ def _write_pointer(req, result, code):
 
 def _emit_json_block(data):
     print('TYPE3_JSON_BEGIN')
-    print(json.dumps(data, ensure_ascii=False, indent=1, default=str))
+    print(json.dumps(data, ensure_ascii=True, indent=1, default=str))
     print('TYPE3_JSON_END')
 
 

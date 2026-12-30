@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.log
+*.lck
+*.rpy*
+abaqus*.rec
+*.sat
+*.cae
+*.jnl
+*.odb
+.env
+scratch/

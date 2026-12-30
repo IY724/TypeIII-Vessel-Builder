@@ -140,12 +140,17 @@ class App(object):
         self.timeout_seconds = 900.0
         spec = self.spec
         defaults = dict(spec['defaults'])
-        defaults['modelName'] = spec['model']['nameByDim']['2D']
+        # An explicit name belongs to the caller. Otherwise the form follows the 2D/3D tab.
+        defaults['modelName'] = None
         alt_keys = [a['alternate'] for a in spec.get('alternates', [])]
         if args.defaults:
             try:
                 overrides = json.loads(args.defaults)
-                if isinstance(overrides, dict):
+                if not isinstance(overrides, dict):
+                    raise ValueError('expected a JSON object')
+                if overrides:
+                    if overrides.get('headType') == 'hemispherical':
+                        overrides['ellipRatio'] = 1.0
                     active_alts = []
                     for key, value in overrides.items():
                         if key in defaults or key in ('modelName', 'outputs', 'outputRoot'):
@@ -158,12 +163,12 @@ class App(object):
                         self.root_override = str(overrides.pop('outputRoot'))
                     if 'outputs' in overrides:
                         self.outputs_override = overrides.pop('outputs')
-            except ValueError:
-                print('warning: --defaults is not valid JSON; ignored', file=sys.stderr)
+            except ValueError as exc:
+                raise SystemExit('Invalid --defaults JSON: %s' % exc)
         self.root_override = getattr(self, 'root_override', None)
         self.outputs_override = getattr(self, 'outputs_override', None)
         if self.outputs_override:
-            defaults['outputs'] = list(self.outputs_override)
+            defaults['outputs'] = self.D._normalize_outputs(self.outputs_override)
         else:
             outs = list(spec['outputs']['defaults'])
             if not self.has_abaqus:
@@ -175,6 +180,8 @@ class App(object):
             defaults['outputs'] = [o for o in defaults['outputs'] if o not in ('cae', 'step')]
         if not self.has_dwg:
             defaults['outputs'] = [o for o in defaults['outputs'] if o != 'dwg']
+        if not defaults['outputs'] and not self.has_abaqus:
+            defaults['outputs'] = ['dxf']
         self.cfg = {
             'spec': spec,
             'defaults': defaults,
@@ -245,12 +252,23 @@ class App(object):
         outputs = doc.get('outputs')
         if not isinstance(outputs, list) or not outputs:
             raise ValueError('outputs 至少勾选一项产物')
-        wants_abaqus = any(str(o).lower() in ('cae', 'step', 'stp') for o in outputs)
+        doc = dict(doc)
+        doc['outputs'] = self.D._normalize_outputs(outputs)
+        wants_abaqus = any(o in ('cae', 'step') for o in doc['outputs'])
         if wants_abaqus and not self.has_abaqus:
             raise ValueError('未检测到 Abaqus/CAE（abaqus.bat）；请只选 DXF/DWG，或安装 Abaqus 后重启页面服务')
+        # Verify the exact preview that the user acknowledged before starting either worker.
+        ack_token = doc.pop('reviewToken', None)
+        ev = self.D.evaluate(self.D.finalize_params(doc['params']))
+        if not ev['buildAllowed']:
+            raise ValueError(ev['errors'][0]['plain'] if ev['errors'] else '参数预检未通过')
+        if ev['requiresConfirmation'] and (doc.get('acceptWarnings') is not True
+                                           or not ack_token or ack_token != ev['reviewToken']):
+            raise ValueError('请先预览当前参数并确认警告，再提交生成')
         with self.lock:
             if self.state == 'building':
                 raise ValueError('正在构建中，不能重复提交')
+            self._retire_result()
             _atomic_write(self.out_path, json.dumps(doc, ensure_ascii=False, indent=2) + '\n')
             self.notice = ''
             self.log.clear()
@@ -262,7 +280,7 @@ class App(object):
             self.finished = None
             if self.build:
                 self.state = 'building'
-                thread = threading.Thread(target=self.worker, args=(doc,), daemon=True)
+                thread = threading.Thread(target=self.worker, args=(doc, ack_token if ev['requiresConfirmation'] else None), daemon=True)
                 thread.start()
             else:
                 self.state = 'submitted'
@@ -299,7 +317,18 @@ class App(object):
             self.cancel_requested = True
         self._kill_tree()
 
-    def worker(self, doc):
+    def _retire_result(self):
+        # A watcher must not mistake the previous revision's marker for this submission.
+        if os.path.isfile(self.out_path + '.done'):
+            archived = self.out_path + '.previous-' + str(time.time_ns())
+            for suffix in ('.done', '.result.json', '.delivery.json', '.stage', '.delivery.log'):
+                path = self.out_path + suffix
+                if os.path.isfile(path):
+                    os.replace(path, archived + suffix)
+        self.result = None
+        self.output_dir = None
+
+    def worker(self, doc, ack_token=None):
         t0 = time.monotonic()
         log_path = self.out_path + '.delivery.log'
         stage_path = self.out_path + '.stage'
@@ -311,9 +340,7 @@ class App(object):
                 pass
         offset = 0
         try:
-            params = self.D.finalize_params(doc.get('params') or {})
-            ev = self.D.evaluate(params)
-            outputs = list(doc.get('outputs') or [])
+            outputs = list(doc['outputs'])
             needs_abaqus = any(o in ('cae', 'step') for o in outputs)
             delivery = os.path.join(self.entry, SKILL['delivery_file'])
             if not needs_abaqus:
@@ -323,8 +350,8 @@ class App(object):
                 if not self.has_abaqus:
                     raise RuntimeError('未检测到 Abaqus/CAE（abaqus.bat）；请安装 Abaqus 或传 --abaqus <abaqus.bat>')
                 token_args = []
-                if ev['requiresConfirmation']:
-                    token_args = ['--accept-warnings=' + ev['reviewToken']]
+                if ack_token:
+                    token_args = ['--accept-warnings=' + ack_token]
                 cmd = ['cmd', '/c', self.abaqus, 'cae', 'noGUI=' + delivery, '--',
                        'build', '--request', self.out_path] + token_args + \
                       ['--python', self.python]
@@ -458,6 +485,7 @@ class App(object):
         with self.lock:
             if self.state == 'building':
                 return {'ok': False, 'error': '正在构建中，请先取消'}
+            self._retire_result()
             self.state = 'design'
             self.notice = ''
             self.stage = ''
@@ -578,7 +606,9 @@ def main():
                     help='directory holding the skill delivery entry; defaults to <skill>/plugin')
     ap.add_argument('--out', required=True, help='absolute path of the request JSON to write')
     ap.add_argument('--root', default='', help='default outputRoot shown in the form')
-    ap.add_argument('--defaults', default='', help='JSON object overriding initial values')
+    presets = ap.add_mutually_exclusive_group()
+    presets.add_argument('--defaults', default='', help='JSON object overriding initial values')
+    presets.add_argument('--defaults-file', help='UTF-8 JSON file of initial values, safe for Windows quoting')
     ap.add_argument('--abaqus', default='', help='abaqus.bat for CAE/STEP builds (auto-detected when omitted)')
     ap.add_argument('--no-abaqus', action='store_true', help='pretend Abaqus is absent (DXF/DWG only)')
     ap.add_argument('--no-dwg', action='store_true', help='pretend AutoCAD is absent (no DWG)')
@@ -589,6 +619,9 @@ def main():
     ap.add_argument('--port', type=int, default=0)
     ap.add_argument('--idle-minutes', type=float, default=30.0)
     args = ap.parse_args()
+    if args.defaults_file:
+        with open(args.defaults_file, encoding='utf-8-sig') as source:
+            args.defaults = source.read()
     app = App(args)
     handler = build_handler(app)
     server = None

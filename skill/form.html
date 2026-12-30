@@ -357,7 +357,7 @@ function buildForm() {
     '<label class="radio"><input type="radio" name="modelDim" value="3D"> 3D 扇区</label>' +
     fieldHTML('sectorAngle', SPEC.model.fields.sectorAngle) +
     '</div>' + (SPEC.model.fields.mergeParts ? '<div class="inline"><label class="check" title="' + esc(SPEC.model.fields.mergeParts.hint) +
-    '"><input type="checkbox" id="mergeParts"> 将内衬与瓶口座合并为一个部件</label></div>' : '') +
+    '"><input type="checkbox" id="mergeParts"> 在 CAE 中额外创建合并部件 Vessel_Base</label></div>' : '') +
     '<div class="ghint" data-hint="model"></div></div>';
   // outputs
   var outs = '';
@@ -372,7 +372,9 @@ function buildForm() {
     '<div class="inline">' + outs + '</div><div class="grid">' +
     '<label class="field wide"><span class="sym">dir</span><span class="lbl">输出目录</span>' +
     '<input type="text" id="outputRoot" class="wide" spellcheck="false"></label>' +
-    '</div><div class="ghint" data-hint="outputs">相对路径以请求文件所在目录为基准；每次生成新建子目录，不覆盖旧结果。</div></div>';
+    '</div><div class="ghint" data-hint="outputs">' +
+    (SPEC.model.fields.mergeParts ? 'STEP 只生成一个文件，内衬和两端瓶口座独立保留。' : '') +
+    '每次生成新建子目录，保留旧结果。相对路径以请求文件所在目录为准。</div></div>';
   $('groups').innerHTML = html;
   ['input', 'textarea'].forEach(function (t) {
     document.querySelectorAll('#f ' + t + '[data-key]').forEach(function (el) {
@@ -406,7 +408,7 @@ function applyDefaults(d) {
   });
   $('outputRoot').value = (d.outputRoot != null) ? d.outputRoot : (CFG.outputRoot || '');
   $('showValues').checked = true;
-  ST.nameTouched = false;
+  ST.nameTouched = d.modelName != null;
   ST.ack = false;
   $('ackWarn').checked = false;
 }
@@ -501,6 +503,7 @@ function collectRequest() {
     outputs: selectedOutputs(),
     outputRoot: $('outputRoot').value.trim() || '.',
     acceptWarnings: ST.ack,
+    reviewToken: ST.ack && ST.data ? ST.data.token : null,
     params: got.params
   };
 }
@@ -753,12 +756,12 @@ function checkSummary(key, v) {
   if (key === 'stepReadback') {
     var parts = [];
     Object.keys(v).forEach(function (k) {
-      if (k === 'allPassed') return;
+      if (k === 'allPassed' || k === 'issues') return;
       if (v[k] && typeof v[k] === 'object') {
         parts.push(k + ' x' + v[k].bodies + ' rel ' + Number(v[k].relDiff || 0).toExponential(1));
       }
     });
-    return parts.join('; ');
+    return parts.join('，') + (v.issues && v.issues.length ? '，' + v.issues.join('，') : '');
   }
   if (key === 'dxfEntities') {
     return '圆弧 ' + v.arcsChecked + ' 条，最大偏差 ' + Number(v.maxArcError_mm || 0).toExponential(1) + ' mm' +
@@ -935,11 +938,7 @@ function onFocusIn(ev) {
 function onFocusOut() {
   highlightDimension(null);
   document.querySelectorAll('.ghint[data-hint]').forEach(function (el) {
-    if (el.getAttribute('data-hint') === 'outputs') {
-      el.textContent = '相对路径以请求文件所在目录为基准；每次生成新建子目录，不覆盖旧结果。';
-    } else {
-      el.textContent = '';
-    }
+    if (el.getAttribute('data-hint') !== 'outputs') el.textContent = '';
   });
 }
 
@@ -973,7 +972,7 @@ function init() {
     var gh = document.querySelector('.ghint[data-hint=outputs]');
     if (gh) gh.textContent += ' 未检测到 Abaqus/CAE：已禁用 CAE/STEP，仅可生成 DXF（及 DWG）。';
   }
-  applyDefaults(Object.assign({}, DEFAULTS, { outputRoot: CFG.outputRoot || '', outputs: CFG.outputs || null }));
+  applyDefaults(Object.assign({}, DEFAULTS, { outputRoot: CFG.outputRoot || '' }));
   syncUI();
   initTabs();
   $('f').addEventListener('input', onFormInput);
